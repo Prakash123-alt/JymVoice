@@ -7,6 +7,7 @@ import { View } from 'react-native';
 
 import { AppText, Button, Screen } from '@/components/ui';
 import { migrate } from '@/db/migrations';
+import { useT } from '@/i18n/useT';
 import { useSettingsStore } from '@/state/settingsStore';
 import { useTheme } from '@/theme/useTheme';
 
@@ -35,6 +36,7 @@ function Bootstrap({ children }: { children: ReactNode }) {
 
 export default function RootLayout() {
   const t = useTheme();
+  const { t: tr } = useT();
   return (
     <SQLiteProvider
       databaseName={DATABASE_NAME}
@@ -52,15 +54,18 @@ export default function RootLayout() {
             contentStyle: { backgroundColor: t.colors.background },
           }}
         >
-          <Stack.Screen name="index" options={{ title: 'VoiceGym' }} />
+          <Stack.Screen name="index" options={{ title: tr('appName') }} />
           <Stack.Screen name="onboarding" options={{ headerShown: false }} />
           <Stack.Screen
             name="workout"
             options={{ title: 'Warm-up', presentation: 'fullScreenModal', gestureEnabled: false }}
           />
           <Stack.Screen name="results/[sessionId]" options={{ title: 'Results' }} />
-          <Stack.Screen name="progress" options={{ title: 'Progress' }} />
-          <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+          <Stack.Screen name="progress" options={{ title: tr('progress') }} />
+          <Stack.Screen name="settings" options={{ title: tr('settings') }} />
+          <Stack.Screen name="coach/session" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+          <Stack.Screen name="coach/stop" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="coach/done" options={{ gestureEnabled: false }} />
         </Stack>
       </Bootstrap>
     </SQLiteProvider>

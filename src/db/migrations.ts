@@ -42,6 +42,31 @@ const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX idx_metrics_name ON metrics (name, recording_id);
   `,
+
+  // v1 -> v2: Voice Gym Coach (check-ins, generated plans, per-exercise answers)
+  `
+  CREATE TABLE coach_sessions (
+    id            TEXT    PRIMARY KEY NOT NULL,
+    local_date    TEXT    NOT NULL,
+    intensity     TEXT    NOT NULL CHECK (intensity IN ('GENTLE', 'NORMAL', 'CHALLENGE')),
+    status        TEXT    NOT NULL CHECK (status IN ('in_progress', 'completed', 'abandoned', 'stopped')),
+    check_in_json TEXT    NOT NULL,
+    plan_json     TEXT    NOT NULL,
+    started_at    INTEGER NOT NULL,
+    completed_at  INTEGER
+  );
+  CREATE INDEX idx_coach_sessions_date ON coach_sessions (local_date);
+
+  CREATE TABLE exercise_feedback (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id  TEXT    NOT NULL REFERENCES coach_sessions (id) ON DELETE CASCADE,
+    exercise_id TEXT    NOT NULL,
+    answer      TEXT    NOT NULL CHECK (answer IN ('yes', 'mostly', 'no')),
+    created_at  INTEGER NOT NULL,
+    UNIQUE (session_id, exercise_id)
+  );
+  CREATE INDEX idx_exercise_feedback_exercise ON exercise_feedback (exercise_id, created_at);
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

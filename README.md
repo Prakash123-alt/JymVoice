@@ -12,13 +12,35 @@ warm-up, re-record, and compare before/after.
 - **Honest metrics only**: pace, pauses, volume drop-off, pitch steadiness. No "resonance" or
   "pronunciation" scores.
 
+## Voice Gym Coach
+
+A daily coach for singers, speakers, actors, teachers and beginners, built as **on-device rules** (no AI, no
+network) in `src/coach/`. The app's text and every exercise are available in **English, Hindi and Telugu**.
+
+- **Daily check-in:** voice 1–5, body (tense / normal / energised), red-flag symptoms, dizziness, and heavy voice
+  use later today. The answers set the intensity: GENTLE, NORMAL or CHALLENGE. A performance later caps it at NORMAL.
+- **Safety:** pain, burning, a lump feeling, sudden voice loss, coughing blood or long hoarseness stop the session
+  and advise an ENT doctor or speech-language pathologist. Dizziness drops all breath work, at check-in or mid-session.
+  Breath-hold walking (BR4) is CHALLENGE-only and is disabled by any health flag.
+- **Exercise library:** B1–B3, BR1–BR4, R1–R5, RA1–RA2, C1–C2, plus the transfer step (`library.ts`).
+- **Session builder:** Body → Breath (BR1 always first) → Resonance → Range → Transfer → Cool down, using the
+  10-minute time table scaled to 5/10/15/20 min. Range is skipped on GENTLE days and in a beginner's first week.
+  Without a straw, straw work is swapped for lip trills or humming. The same exercise set is never used more than
+  3 days in a row. Pitch work can be anchored to Sa with a tanpura/shruti drone.
+- **Progression:** an exercise levels up after 3 sessions in a row answered "yes (easy and even)". The hiss ladder
+  goes 12 → 16 → 20 → 24 counts, and NG-siren glides widen from a fifth → an octave → full range.
+- **Live mode:** one exercise and one instruction at a time, with the "why", the sensory cue, mistakes to watch
+  for, a timer and one quick yes / mostly / no question. Plans can be shared as JSON in the coach schema
+  (`SessionPlan` in `types.ts`, plus a `feedback_question` per exercise).
+
 ## Status
 
 | Phase | Scope | State |
 |---|---|---|
 | 1 | Scaffold, navigation, theming, SQLite schema, record + playback | ✅ done |
+| C | Voice Gym Coach: check-in, safety, library, builder, progression, live mode, EN/HI/TE | ✅ done |
 | 2 | PCM streaming + `audio-metrics` (YIN, RMS, VAD) with tests | — |
-| 3 | Skia live meters, workout player, coach audio | — |
+| 3 | Skia live meters, coach audio | — |
 | 4 | On-device STT, WPM/pauses/fillers, fix-tip engine | — |
 | 5 | Results deltas, progress charts, streaks, reminders | — |
 | 6 | Permissions polish, error states, a11y, release builds | — |
@@ -102,6 +124,8 @@ Phase 2 will add a native PCM stream → off-JS-thread metrics → ≤30 Hz fram
 | `sessions` | one per workout; `mode` full/quick, `status`, `local_date` (for streaks) |
 | `recordings` | `kind` baseline/proof/drill, **relative** `file_name`, duration |
 | `metrics` | one row per (recording, metric name); units are encoded in the name (`wpm`, `dropoff_db`, …) |
+| `coach_sessions` | one per coach session: check-in JSON, generated plan JSON, intensity, status |
+| `exercise_feedback` | one yes / mostly / no answer per (session, exercise); progression is replayed from these |
 
 Foreign keys cascade: deleting a session removes its recordings' rows and metrics.
 Recording files are stored by relative name because the iOS app-container path changes between app updates.

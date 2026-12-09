@@ -59,6 +59,8 @@ export const SETTING_KEYS = {
   onboardingDone: 'onboarding_done',
   reminderTime: 'reminder_time', // "HH:MM", Phase 5
   analyticsEnabled: 'analytics_enabled', // "1" | "0", default off
+  language: 'language', // "en" | "hi" | "te"
+  coachProfile: 'coach_profile', // CoachProfile JSON
 } as const;
 export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS];
 
@@ -201,6 +203,9 @@ export async function getMetrics(db: Db, recordingId: number): Promise<Metric[]>
 /** Deletes every user row. Recording files are removed separately by the caller. */
 export async function deleteAllRows(db: Db): Promise<void> {
   await db.withTransactionAsync(async () => {
-    await db.execAsync('DELETE FROM metrics; DELETE FROM recordings; DELETE FROM sessions; DELETE FROM settings;');
+    await db.execAsync(
+      'DELETE FROM exercise_feedback; DELETE FROM coach_sessions; ' +
+        'DELETE FROM metrics; DELETE FROM recordings; DELETE FROM sessions; DELETE FROM settings;',
+    );
   });
 }

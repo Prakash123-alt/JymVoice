@@ -4,23 +4,27 @@ import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
 import { AppText, Button, Card, Screen } from '@/components/ui';
+import { listCoachCompletedDates } from '@/db/coachRepository';
 import { listCompletedDates } from '@/db/repositories';
 import type { WorkoutMode } from '@/db/types';
+import { useT } from '@/i18n/useT';
 import { toLocalDateKey } from '@/lib/dates';
 import { useSettingsStore } from '@/state/settingsStore';
 import { useTheme } from '@/theme/useTheme';
 
 export default function Home() {
   const onboardingDone = useSettingsStore((s) => s.onboardingDone);
+  const profile = useSettingsStore((s) => s.profile);
   const db = useSQLiteContext();
-  const t = useTheme();
-  const [completedDates, setCompletedDates] = useState<string[]>([]);
+  const theme = useTheme();
+  const { t } = useT();
+  const [practisedDates, setPractisedDates] = useState<string[]>([]);
 
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      void listCompletedDates(db).then((d) => {
-        if (active) setCompletedDates(d);
+      void Promise.all([listCompletedDates(db), listCoachCompletedDates(db)]).then(([a, b]) => {
+        if (active) setPractisedDates([...new Set([...a, ...b])].sort().reverse());
       });
       return () => {
         active = false;
@@ -30,39 +34,56 @@ export default function Home() {
 
   if (!onboardingDone) return <Redirect href="/onboarding" />;
 
-  const doneToday = completedDates[0] === toLocalDateKey(new Date());
-  const start = (mode: WorkoutMode) => router.push({ pathname: '/workout', params: { mode } });
+  const doneToday = practisedDates[0] === toLocalDateKey(new Date());
+  const startRecording = (mode: WorkoutMode) => router.push({ pathname: '/workout', params: { mode } });
+  const startCoach = () =>
+    profile
+      ? router.push('/coach/check-in')
+      : router.push({ pathname: '/coach/profile', params: { next: 'check-in' } });
 
   return (
     <Screen scroll edges={['bottom']}>
+      {profile?.name ? (
+        <AppText variant="caption" color="textMuted">
+          {t('greeting', { name: profile.name })}
+        </AppText>
+      ) : null}
       <AppText variant="title" accessibilityRole="header">
-        {doneToday ? 'Done for today — nice work' : "Today's warm-up"}
+        {doneToday ? t('doneToday') : t('homeTitle')}
       </AppText>
 
       <Card>
-        <AppText variant="heading">Daily warm-up · 5 min</AppText>
-        <AppText color="textMuted">Breath, hum, articulation, phrase drills, then hear your before/after.</AppText>
-        <Button label={doneToday ? 'Do it again' : 'Start'} onPress={() => start('full')} />
+        <AppText variant="heading">{t('coachCardTitle')}</AppText>
+        <AppText color="textMuted">{t('coachCardBody')}</AppText>
+        <Button label={profile ? t('checkInStart') : t('setUpCoach')} onPress={startCoach} />
       </Card>
 
       <Card>
-        <AppText variant="heading">Quick pre-meeting · 3 min</AppText>
-        <AppText color="textMuted">Quiet-friendly: low humming, no loud drills.</AppText>
-        <Button label="Start quick" variant="secondary" onPress={() => start('quick')} />
+        <AppText variant="heading">{t('recordCardTitle')}</AppText>
+        <AppText color="textMuted">{t('recordCardBody')}</AppText>
+        <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
+          <Button label={t('start')} variant="secondary" style={{ flex: 1 }} onPress={() => startRecording('full')} />
+          <Button
+            label={t('startQuick')}
+            variant="secondary"
+            style={{ flex: 1 }}
+            onPress={() => startRecording('quick')}
+          />
+        </View>
       </Card>
 
       <Card>
         <AppText variant="caption" color="textMuted">
-          Days practised
+          {t('daysPractised')}
         </AppText>
-        <AppText variant="metric" accessibilityLabel={`${completedDates.length} days practised`}>
-          {completedDates.length}
+        <AppText variant="metric" accessibilityLabel={`${t('daysPractised')}: ${practisedDates.length}`}>
+          {practisedDates.length}
         </AppText>
       </Card>
 
-      <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
-        <Button label="Progress" variant="secondary" style={{ flex: 1 }} onPress={() => router.push('/progress')} />
-        <Button label="Settings" variant="secondary" style={{ flex: 1 }} onPress={() => router.push('/settings')} />
+      <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
+        <Button label={t('progress')} variant="secondary" style={{ flex: 1 }} onPress={() => router.push('/progress')} />
+        <Button label={t('settings')} variant="secondary" style={{ flex: 1 }} onPress={() => router.push('/settings')} />
       </View>
     </Screen>
   );
