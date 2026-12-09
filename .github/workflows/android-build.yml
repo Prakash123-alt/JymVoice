@@ -64,7 +64,20 @@ jobs:
         working-directory: android
         run: |
           TASK="assemble${VARIANT^}"
-          ./gradlew "$TASK" -PreactNativeArchitectures="$ARCHS" --no-daemon --stacktrace
+          set +e
+          ./gradlew "$TASK" -PreactNativeArchitectures="$ARCHS" --no-daemon 2>&1 | tee build.log
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            # Surface the failure as public annotations so it is readable without logging in.
+            { grep -E '^(e: |ERROR:|error:|> )|FAILED' build.log | head -40
+              echo '---'
+              grep -A 30 'What went wrong' build.log | head -60
+            } > summary.txt
+            msg=$(sed -e 's/%/%25/g' summary.txt | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Gradle build failed::$msg"
+            cat summary.txt >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $code
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
