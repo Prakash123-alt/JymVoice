@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import { AppText, Button, Card, Screen } from '@/components/ui';
 import { listCoachCompletedDates } from '@/db/coachRepository';
 import { listCompletedDates } from '@/db/repositories';
+import { listTalkDates } from '@/db/talkRepository';
 import type { WorkoutMode } from '@/db/types';
 import { useT } from '@/i18n/useT';
 import { toLocalDateKey } from '@/lib/dates';
@@ -24,8 +25,8 @@ export default function Home() {
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      void Promise.all([listCompletedDates(db), listCoachCompletedDates(db)]).then(([a, b]) => {
-        if (active) setPractisedDates([...new Set([...a, ...b])].sort().reverse());
+      void Promise.all([listCompletedDates(db), listCoachCompletedDates(db), listTalkDates(db)]).then(([a, b, c]) => {
+        if (active) setPractisedDates([...new Set([...a, ...b, ...c])].sort().reverse());
       });
       return () => {
         active = false;
@@ -74,6 +75,12 @@ export default function Home() {
             onPress={() => startRecording('quick')}
           />
         </View>
+      </Card>
+
+      <Card>
+        <AppText variant="heading">{t('talkTitle')}</AppText>
+        <AppText color="textMuted">{t('talkHomeBody')}</AppText>
+        <Button label={t('talkStart')} variant="secondary" onPress={() => router.push('/talk')} />
       </Card>
 
       <Card>

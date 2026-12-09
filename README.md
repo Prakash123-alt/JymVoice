@@ -40,6 +40,13 @@ network) in `src/coach/`. The app's text and every exercise are available in **E
 - **Measure with the microphone:** for the hiss, lip trill, sirens and steady-tone exercises the app can listen
   (16 kHz PCM stream, analysed live, never saved) and report evenness, pitch steadiness or range, then suggest a
   yes / mostly / no answer. Code: `src/audio-metrics/` (RMS, YIN pitch, summaries) with unit tests.
+- **Speaking check (1 min, `src/app/talk.tsx`):** talk freely on a topic. The phone's speech recogniser
+  (`expo-speech-recognition`, on-device by default; online only if the user opts in for that check) gives the
+  transcript, word count and filler words (EN/HI/TE lists, code-mixed English included). The recogniser's audio
+  is analysed for pace, pauses, loudness, ending energy and pitch variety, then deleted. Fix-tips follow.
+- **Measured before/after:** takes are recorded as 16 kHz WAV from the PCM stream and measured as they are
+  recorded (pace from the script's word count, pauses, loudness, end-of-sentence drop-off, pitch variety). The
+  results screen shows before → after with better / worse / same, plus tips (`src/audio-metrics/speech.ts`).
 - **Streaks, charts, reminders:** current and best streak on Home; minutes per day (14 days) and hiss-evenness
   trend on Progress; an optional daily local notification at a chosen time (Settings).
 
@@ -51,8 +58,8 @@ network) in `src/coach/`. The app's text and every exercise are available in **E
 | C | Voice Gym Coach: check-in, safety, library, builder, progression, live mode, EN/HI/TE | ✅ done |
 | 2 | PCM streaming + `audio-metrics` (YIN, RMS, evenness, range) with tests | ✅ done (coach exercises) |
 | 3 | Live meters, spoken guidance, tanpura drone | ✅ done (View-based meters, no Skia) |
-| 4 | On-device STT, WPM/pauses/fillers, fix-tip engine | — |
-| 5 | Progress charts, streaks, reminders | ✅ done (before/after deltas still to do) |
+| 4 | On-device STT, WPM/pauses/fillers, fix-tip engine | ✅ done |
+| 5 | Results deltas, progress charts, streaks, reminders | ✅ done |
 | 6 | Permissions polish, error states, a11y, release builds | — |
 
 ## Stack
@@ -130,7 +137,8 @@ Phase 2 will add a native PCM stream → off-JS-thread metrics → ≤30 Hz fram
 
 | Table | Purpose |
 |---|---|
-| `settings` | key/value (onboarding flag, reminder time, analytics opt-in) |
+| `settings` | key/value (onboarding flag, language, coach profile, read-aloud, reminder time) |
+| `talk_checks` | one per speaking check: language, topic, transcript, fillers JSON, analysis JSON (no audio) |
 | `sessions` | one per workout; `mode` full/quick, `status`, `local_date` (for streaks) |
 | `recordings` | `kind` baseline/proof/drill, **relative** `file_name`, duration |
 | `metrics` | one row per (recording, metric name); units are encoded in the name (`wpm`, `dropoff_db`, …) |
@@ -150,7 +158,9 @@ so no extra test dependency is needed.
 
 - Recordings are AAC `.m4a` at 44.1 kHz mono. Phase 2 switches to 16 kHz mono WAV from the PCM stream so the
   stored file is exactly what the metrics analysed.
-- The before/after recording flow does not measure pace, volume or pitch yet; the guided coach session does.
+- Recordings made before this version have no measurements; their results screen offers listening only.
+- Filler counts are a lower bound: recognisers often drop "um"/"uh". Offline recognition needs the language
+  pack installed (Google › Voice › Offline speech recognition), otherwise the user can opt into online.
 - Microphone measurements are approximations for practice feedback, not clinical measurements.
 - Hindi and Telugu text was machine-written and should be reviewed by native speakers.
 - iOS has not been built or run yet (developed on Windows). Needs a Mac or an EAS cloud build.

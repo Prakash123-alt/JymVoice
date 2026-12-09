@@ -206,7 +206,7 @@ export async function deleteAllRows(db: Db): Promise<void> {
   await db.withTransactionAsync(async () => {
     await db.execAsync(
       'DELETE FROM exercise_feedback; DELETE FROM coach_sessions; ' +
-        'DELETE FROM metrics; DELETE FROM recordings; DELETE FROM sessions; DELETE FROM settings;',
+        'DELETE FROM talk_checks; DELETE FROM metrics; DELETE FROM recordings; DELETE FROM sessions; DELETE FROM settings;',
     );
   });
 }

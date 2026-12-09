@@ -3,13 +3,22 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 
 import { recordingUri } from '@/audio/recordingStore';
+import type { SpeechAnalysis } from '@/audio-metrics/speech';
 import { RecordingPlayer } from '@/components/RecordingPlayer';
+import { ComparisonCard, TipsCard } from '@/components/SpeechResults';
 import { AppText, Button, Card, Screen } from '@/components/ui';
-import { getSession, listRecordingsForSession } from '@/db/repositories';
+import { getMetrics, getSession, listRecordingsForSession } from '@/db/repositories';
 import type { Recording, Session } from '@/db/types';
 import { useT } from '@/i18n/useT';
+import { metricsToAnalysis } from '@/services/recordings';
 
-type Loaded = { session: Session; baseline: Recording | null; proof: Recording | null };
+type Loaded = {
+  session: Session;
+  baseline: Recording | null;
+  proof: Recording | null;
+  before: SpeechAnalysis | null;
+  after: SpeechAnalysis | null;
+};
 
 export default function Results() {
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
@@ -28,11 +37,19 @@ export default function Results() {
         return;
       }
       const recs = await listRecordingsForSession(db, id);
+      const baseline = recs.find((r) => r.kind === 'baseline') ?? null;
+      const proof = recs.findLast((r) => r.kind === 'proof') ?? null;
+      const [beforeRows, afterRows] = await Promise.all([
+        baseline ? getMetrics(db, baseline.id) : Promise.resolve([]),
+        proof ? getMetrics(db, proof.id) : Promise.resolve([]),
+      ]);
       if (!active) return;
       setData({
         session,
-        baseline: recs.find((r) => r.kind === 'baseline') ?? null,
-        proof: recs.findLast((r) => r.kind === 'proof') ?? null,
+        baseline,
+        proof,
+        before: metricsToAnalysis(beforeRows),
+        after: metricsToAnalysis(afterRows),
       });
     })();
     return () => {
@@ -80,9 +97,16 @@ export default function Results() {
         )}
       </Card>
 
-      <AppText variant="caption" color="textMuted">
-        {t('resultsMeasureNote')}
-      </AppText>
+      {data.before && data.after ? (
+        <>
+          <ComparisonCard before={data.before} after={data.after} />
+          <TipsCard analysis={data.after} />
+        </>
+      ) : (
+        <AppText variant="caption" color="textMuted">
+          {t('compareOldTake')}
+        </AppText>
+      )}
 
       <Button label={t('done')} onPress={() => router.dismissTo('/')} />
     </Screen>

@@ -19,6 +19,7 @@ import {
   type CoachSession,
 } from '@/db/coachRepository';
 import { getFirstBaseline, listRecordings, listSessions } from '@/db/repositories';
+import { listTalkChecks, type TalkCheck } from '@/db/talkRepository';
 import type { Recording, Session } from '@/db/types';
 import { pick } from '@/i18n';
 import { useT } from '@/i18n/useT';
@@ -35,6 +36,7 @@ type Loaded = {
   days: string[];
   minutes: number[];
   evenness: number[];
+  talks: TalkCheck[];
 };
 
 const dateLabel = (ms: number) =>
@@ -49,7 +51,7 @@ export default function Progress() {
     useCallback(() => {
       let active = true;
       void (async () => {
-        const [first, latestProofs, sessions, coach, feedback, coachMinutes, hiss] = await Promise.all([
+        const [first, latestProofs, sessions, coach, feedback, coachMinutes, hiss, talks] = await Promise.all([
           getFirstBaseline(db),
           listRecordings(db, 'proof', 1),
           listSessions(db, 60),
@@ -57,6 +59,7 @@ export default function Progress() {
           listFeedback(db),
           listCoachMinutes(db),
           listMeasurements(db, 'BR2', 14),
+          listTalkChecks(db, 14),
         ]);
         const days = lastNDays(toLocalDateKey(new Date()), 14);
         const minutes = minutesByDay(coachMinutes, days);
@@ -64,7 +67,17 @@ export default function Progress() {
         const levels = [...computeProgress(feedback)].sort(([a], [b]) =>
           Object.keys(EXERCISES).indexOf(a) - Object.keys(EXERCISES).indexOf(b),
         );
-        if (active) setData({ first, latest: latestProofs[0] ?? null, sessions, coach, levels, days, minutes, evenness });
+        if (active) setData({
+            first,
+            latest: latestProofs[0] ?? null,
+            sessions,
+            coach,
+            levels,
+            days,
+            minutes,
+            evenness,
+            talks,
+          });
       })();
       return () => {
         active = false;
@@ -108,6 +121,37 @@ export default function Progress() {
             <AppText color="textMuted">
               {t('lastMeasured', { value: `${data.evenness[data.evenness.length - 1] ?? 0}/100` })}
             </AppText>
+          </>
+        )}
+      </Card>
+
+      <Card>
+        <AppText variant="heading" accessibilityRole="header">
+          {t('wpmTrend')}
+        </AppText>
+        {data.talks.length === 0 ? (
+          <AppText color="textMuted">{t('talkNone')}</AppText>
+        ) : (
+          <>
+            <BarChart
+              values={[...data.talks].reverse().map((c) => c.analysis.wpm ?? 0)}
+              accessibilityLabel={`${t('wpmTrend')}: ${[...data.talks]
+                .reverse()
+                .map((c) => c.analysis.wpm ?? 0)
+                .join(', ')}`}
+            />
+            {data.talks.slice(0, 5).map((c) => {
+              const minutes = Math.max(c.analysis.speakingSeconds / 60, 0.25);
+              return (
+                <AppText key={c.id}>
+                  {dateLabel(c.createdAt)} ·{' '}
+                  <AppText color="textMuted">
+                    {c.analysis.wpm !== null ? t('m_wpm_unit', { v: c.analysis.wpm }) : '—'} ·{' '}
+                    {t('fillersPerMin', { n: ((c.analysis.fillerCount ?? 0) / minutes).toFixed(1) })}
+                  </AppText>
+                </AppText>
+              );
+            })}
           </>
         )}
       </Card>

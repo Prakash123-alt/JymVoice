@@ -2,12 +2,15 @@ import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import { BASELINE_SECONDS } from '@/audio/recordingOptions';
-import { useTimedRecorder } from '@/audio/useTimedRecorder';
+import type { SpeechAnalysis } from '@/audio-metrics/speech';
+import { useStreamRecorder } from '@/audio/useStreamRecorder';
+import { countWords } from '@/audio-metrics/speech';
 import { useT } from '@/i18n/useT';
 import { formatClock } from '@/lib/dates';
 import { useTheme } from '@/theme/useTheme';
 
 import { LevelBar } from './LevelBar';
+import { AnalysisSummary } from './SpeechResults';
 import { RecordingPlayer } from './RecordingPlayer';
 import { AppText, Button, Card } from './ui';
 
@@ -17,7 +20,7 @@ type Props = {
   sentence: string;
   saveLabel: string;
   /** Persist the take. Throwing keeps the user on this step with an error. */
-  onSave: (take: { uri: string; durationMs: number }) => Promise<void>;
+  onSave: (take: { uri: string; durationMs: number; analysis: SpeechAnalysis }) => Promise<void>;
   maxSeconds?: number;
 };
 
@@ -25,7 +28,7 @@ type Props = {
 export function TakeRecorder({ title, instructions, sentence, saveLabel, onSave, maxSeconds = BASELINE_SECONDS }: Props) {
   const t = useTheme();
   const { t: tr } = useT();
-  const rec = useTimedRecorder(maxSeconds);
+  const rec = useStreamRecorder(maxSeconds, countWords(sentence));
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const { phase } = rec;
@@ -35,7 +38,7 @@ export function TakeRecorder({ title, instructions, sentence, saveLabel, onSave,
     setSaving(true);
     setSaveError(null);
     try {
-      await onSave({ uri: phase.uri, durationMs: phase.durationMs });
+      await onSave({ uri: phase.uri, durationMs: phase.durationMs, analysis: phase.analysis });
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : tr('rcCouldNotSave'));
     } finally {
@@ -99,7 +102,7 @@ export function TakeRecorder({ title, instructions, sentence, saveLabel, onSave,
       {phase.kind === 'error' && (
         <Card>
           <AppText color="danger" accessibilityRole="alert">
-            {phase.message}
+            {phase.code === 'tooShort' ? tr('rcTooShort') : (phase.message ?? tr('rcFailed'))}
           </AppText>
           <Button label={tr('rcRecordAgain')} onPress={() => void rec.start()} />
         </Card>
@@ -108,6 +111,7 @@ export function TakeRecorder({ title, instructions, sentence, saveLabel, onSave,
       {phase.kind === 'done' && (
         <View style={{ gap: t.spacing.sm }}>
           <RecordingPlayer key={phase.uri} id="take" uri={phase.uri} label={tr('rcYourTake')} durationMs={phase.durationMs} />
+          <AnalysisSummary analysis={phase.analysis} />
           {saveError && (
             <AppText color="danger" accessibilityRole="alert">
               {saveError}

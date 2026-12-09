@@ -72,6 +72,21 @@ const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE exercise_feedback ADD COLUMN metrics_json TEXT;
   `,
+
+  // v3 -> v4: free-talk speaking checks (speech-to-text; the audio itself is not kept)
+  `
+  CREATE TABLE talk_checks (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at      INTEGER NOT NULL,
+    local_date      TEXT    NOT NULL,
+    lang            TEXT    NOT NULL,
+    topic           TEXT    NOT NULL,
+    transcript      TEXT    NOT NULL,
+    fillers_json    TEXT    NOT NULL,
+    analysis_json   TEXT    NOT NULL
+  );
+  CREATE INDEX idx_talk_checks_created ON talk_checks (created_at);
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

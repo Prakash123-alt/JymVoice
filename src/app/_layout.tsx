@@ -62,7 +62,8 @@ export default function RootLayout() {
             name="workout"
             options={{ title: 'Warm-up', presentation: 'fullScreenModal', gestureEnabled: false }}
           />
-          <Stack.Screen name="results/[sessionId]" options={{ title: 'Results' }} />
+          <Stack.Screen name="results/[sessionId]" options={{ title: tr('resultsTitle') }} />
+          <Stack.Screen name="talk" options={{ title: tr('talkTitle') }} />
           <Stack.Screen name="progress" options={{ title: tr('progress') }} />
           <Stack.Screen name="settings" options={{ title: tr('settings') }} />
           <Stack.Screen name="coach/session" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />

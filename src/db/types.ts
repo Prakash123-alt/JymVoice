@@ -29,6 +29,7 @@ export const METRIC_NAMES = [
   'pause_count',
   'pause_total_ms',
   'filler_count',
+  'speaking_ms',
 ] as const;
 export type MetricName = (typeof METRIC_NAMES)[number];
 

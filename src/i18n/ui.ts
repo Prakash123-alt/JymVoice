@@ -259,9 +259,9 @@ export const UI = {
   },
   privacyTitle: { en: 'Privacy', hi: 'गोपनीयता', te: 'గోప్యత' },
   privacyBody: {
-    en: 'All recordings, check-ins and answers are stored and processed only on this phone. Nothing is uploaded.',
-    hi: 'सभी रिकॉर्डिंग, चेक-इन और जवाब केवल इसी फ़ोन पर सहेजे और प्रोसेस किए जाते हैं। कुछ भी अपलोड नहीं होता।',
-    te: 'అన్ని రికార్డింగ్‌లు, చెక్-ఇన్‌లు, జవాబులు ఈ ఫోన్‌లోనే సేవ్ అయి ప్రాసెస్ అవుతాయి. ఏదీ అప్‌లోడ్ కాదు.',
+    en: 'All recordings, check-ins and answers are stored and processed only on this phone. Nothing is uploaded. The only exception: if you choose online recognition in the speaking check, that one check’s audio goes to Google’s speech service.',
+    hi: 'सभी रिकॉर्डिंग, चेक-इन और जवाब केवल इसी फ़ोन पर सहेजे और प्रोसेस किए जाते हैं। कुछ भी अपलोड नहीं होता। एकमात्र अपवाद: अगर आप बोलने की जाँच में ऑनलाइन पहचान चुनते हैं, तो उस जाँच की आवाज़ Google की स्पीच सेवा को जाती है।',
+    te: 'అన్ని రికార్డింగ్‌లు, చెక్-ఇన్‌లు, జవాబులు ఈ ఫోన్‌లోనే సేవ్ అయి ప్రాసెస్ అవుతాయి. ఏదీ అప్‌లోడ్ కాదు. ఒకే మినహాయింపు: మాట్లాడే పరీక్షలో మీరు ఆన్‌లైన్ గుర్తింపు ఎంచుకుంటే, ఆ పరీక్ష శబ్దం Google స్పీచ్ సేవకు వెళ్తుంది.',
   },
   deleteTitle: { en: 'Delete all data', hi: 'सारा डेटा हटाएँ', te: 'మొత్తం డేటా తొలగించు' },
   deleteBody: {
@@ -473,6 +473,146 @@ export const UI = {
   },
   play: { en: 'Play', hi: 'चलाएँ', te: 'ప్లే' },
   pause: { en: 'Pause', hi: 'रोकें', te: 'ఆపు' },
+
+  // ----- speech measurements
+  rcTooShort: {
+    en: 'That was very short — tap record and read the whole sentence.',
+    hi: 'यह बहुत छोटा था — रिकॉर्ड दबाएँ और पूरा वाक्य पढ़ें।',
+    te: 'ఇది చాలా చిన్నది — రికార్డ్ నొక్కి పూర్తి వాక్యం చదవండి.',
+  },
+  rcFailed: { en: 'Recording failed. Please try again.', hi: 'रिकॉर्डिंग नहीं हो सकी। फिर कोशिश करें।', te: 'రికార్డింగ్ విఫలమైంది. మళ్ళీ ప్రయత్నించండి.' },
+  measuredTitle: { en: 'Measured', hi: 'माप', te: 'కొలతలు' },
+  m_wpm: { en: 'Pace', hi: 'गति', te: 'వేగం' },
+  m_wpm_unit: { en: '{v} words/min', hi: '{v} शब्द/मिनट', te: '{v} పదాలు/నిమిషం' },
+  m_pauseCount: { en: 'Pauses', hi: 'विराम', te: 'విరామాలు' },
+  m_meanDb: { en: 'Loudness', hi: 'आवाज़ की ऊँचाई', te: 'శబ్ద స్థాయి' },
+  m_dropoffDb: { en: 'Ending energy', hi: 'वाक्य के अंत की ऊर्जा', te: 'ముగింపు శక్తి' },
+  m_pitchStdSemitones: { en: 'Pitch variety', hi: 'सुर में विविधता', te: 'స్వర వైవిధ్యం' },
+  m_pitch_unit: { en: '{v} semitones', hi: '{v} सेमीटोन', te: '{v} సెమిటోన్లు' },
+  m_fillerCount: { en: 'Filler words', hi: 'भराव शब्द', te: 'పూరక పదాలు' },
+  better: { en: 'better', hi: 'बेहतर', te: 'మెరుగు' },
+  worse: { en: 'worse', hi: 'कमज़ोर', te: 'తగ్గింది' },
+  same: { en: 'about the same', hi: 'लगभग वैसा ही', te: 'దాదాపు అలాగే' },
+  compareTitle: { en: 'What changed', hi: 'क्या बदला', te: 'ఏం మారింది' },
+  compareOldTake: {
+    en: 'These recordings were made before measuring was added, so only listening is possible.',
+    hi: 'ये रिकॉर्डिंग माप जोड़े जाने से पहले की हैं, इसलिए केवल सुनकर तुलना हो सकती है।',
+    te: 'ఈ రికార్డింగ్‌లు కొలతలు జోడించక ముందువి, కాబట్టి వినడం ద్వారా మాత్రమే పోల్చగలరు.',
+  },
+  tipsTitle: { en: 'Tips', hi: 'सुझाव', te: 'సూచనలు' },
+  tipTooFast: {
+    en: 'You’re speaking fast. Breathe at each comma and let key words land.',
+    hi: 'आप तेज़ बोल रहे हैं। हर अल्पविराम पर साँस लें और मुख्य शब्दों पर ठहरें।',
+    te: 'మీరు వేగంగా మాట్లాడుతున్నారు. ప్రతి కామా వద్ద శ్వాస తీసుకుని, ముఖ్య పదాలపై నిలవండి.',
+  },
+  tipTooSlow: {
+    en: 'Your pace is slow. Group words into phrases and keep the flow moving.',
+    hi: 'आपकी गति धीमी है। शब्दों को वाक्यांशों में जोड़ें और प्रवाह बनाए रखें।',
+    te: 'మీ వేగం నెమ్మదిగా ఉంది. పదాలను పదబంధాలుగా కలిపి ప్రవాహం కొనసాగించండి.',
+  },
+  tipFillers: {
+    en: 'Lots of filler words. When you need a moment to think, pause silently instead.',
+    hi: 'भराव शब्द काफ़ी हैं। सोचने के लिए समय चाहिए तो चुपचाप रुकें।',
+    te: 'పూరక పదాలు ఎక్కువ. ఆలోచించడానికి సమయం కావాలంటే నిశ్శబ్దంగా ఆగండి.',
+  },
+  tipDropoff: {
+    en: 'Your voice fades at the end. Keep breath support through the last word.',
+    hi: 'अंत में आपकी आवाज़ धीमी पड़ती है। आख़िरी शब्द तक साँस का सहारा बनाए रखें।',
+    te: 'చివర్లో మీ స్వరం తగ్గిపోతుంది. చివరి పదం వరకు శ్వాస బలం ఉంచండి.',
+  },
+  tipMonotone: {
+    en: 'Your pitch is quite flat. Lift the important word in each sentence.',
+    hi: 'आपका सुर काफ़ी सपाट है। हर वाक्य के ज़रूरी शब्द को थोड़ा ऊपर उठाएँ।',
+    te: 'మీ స్వరం చాలా సమంగా ఉంది. ప్రతి వాక్యంలో ముఖ్యమైన పదాన్ని కొంచెం పైకి ఎత్తండి.',
+  },
+  tipNoPauses: {
+    en: 'Few pauses. A short pause between ideas helps listeners follow you.',
+    hi: 'विराम कम हैं। विचारों के बीच छोटा विराम सुनने वालों की मदद करता है।',
+    te: 'విరామాలు తక్కువ. ఆలోచనల మధ్య చిన్న విరామం శ్రోతలకు సహాయపడుతుంది.',
+  },
+  tipQuiet: {
+    en: 'You sound quiet. Speak to the far side of the room, without pushing from the throat.',
+    hi: 'आवाज़ धीमी है। कमरे के दूसरे छोर तक बोलें, गले पर ज़ोर डाले बिना।',
+    te: 'మీ స్వరం తక్కువగా ఉంది. గొంతుపై ఒత్తిడి లేకుండా గది అవతలి వైపుకు మాట్లాడండి.',
+  },
+  tipGood: {
+    en: 'Nicely balanced — pace, energy and variety are all in a good range.',
+    hi: 'अच्छा संतुलन — गति, ऊर्जा और विविधता सब ठीक दायरे में हैं।',
+    te: 'చక్కని సమతుల్యం — వేగం, శక్తి, వైవిధ్యం అన్నీ మంచి పరిధిలో ఉన్నాయి.',
+  },
+  approxNote: {
+    en: 'Measured on the phone; treat these as practice guides, not exact values.',
+    hi: 'ये फ़ोन पर मापे गए हैं; इन्हें अभ्यास के संकेत मानें, सटीक माप नहीं।',
+    te: 'ఇవి ఫోన్‌లో కొలిచినవి; వీటిని సాధన సూచనలుగా చూడండి, ఖచ్చితమైన విలువలుగా కాదు.',
+  },
+
+  // ----- free-talk speaking check
+  talkTitle: { en: 'Speaking check', hi: 'बोलने की जाँच', te: 'మాట్లాడే పరీక్ష' },
+  talkHomeBody: {
+    en: 'Talk for a minute on a topic. See your pace, pauses and filler words.',
+    hi: 'किसी विषय पर एक मिनट बोलें। अपनी गति, विराम और भराव शब्द देखें।',
+    te: 'ఒక అంశంపై ఒక నిమిషం మాట్లాడండి. మీ వేగం, విరామాలు, పూరక పదాలు చూడండి.',
+  },
+  talkTopic: { en: 'Your topic', hi: 'आपका विषय', te: 'మీ అంశం' },
+  talkNewTopic: { en: 'Different topic', hi: 'दूसरा विषय', te: 'వేరే అంశం' },
+  talkStart: { en: 'Start speaking', hi: 'बोलना शुरू करें', te: 'మాట్లాడటం ప్రారంభించు' },
+  talkStop: { en: 'Finish', hi: 'समाप्त करें', te: 'ముగించు' },
+  talkListening: {
+    en: 'Listening… speak naturally, as if to a friend.',
+    hi: 'सुन रहा है… स्वाभाविक रूप से बोलें, जैसे किसी दोस्त से।',
+    te: 'వింటోంది… స్నేహితుడితో మాట్లాడినట్లు సహజంగా మాట్లాడండి.',
+  },
+  talkTimeLeft: { en: '{n} s left', hi: '{n} सेकंड बाकी', te: '{n} సెకన్లు మిగిలాయి' },
+  talkAnalysing: { en: 'Analysing…', hi: 'जाँच हो रही है…', te: 'విశ్లేషిస్తోంది…' },
+  talkTranscript: { en: 'What the phone heard', hi: 'फ़ोन ने क्या सुना', te: 'ఫోన్ ఏం విన్నది' },
+  talkWords: { en: '{n} words in {s} s', hi: '{s} सेकंड में {n} शब्द', te: '{s} సెకన్లలో {n} పదాలు' },
+  talkTarget: {
+    en: 'Comfortable pace: {lo}–{hi} words/min',
+    hi: 'आरामदायक गति: {lo}–{hi} शब्द/मिनट',
+    te: 'సౌకర్యవంతమైన వేగం: {lo}–{hi} పదాలు/నిమిషం',
+  },
+  talkFillersFound: { en: 'Fillers heard: {list}', hi: 'सुने गए भराव शब्द: {list}', te: 'విన్న పూరక పదాలు: {list}' },
+  talkNoFillers: { en: 'No filler words heard.', hi: 'कोई भराव शब्द नहीं सुना।', te: 'పూరక పదాలు ఏవీ వినిపించలేదు.' },
+  talkFillerNote: {
+    en: 'Speech recognisers often leave out “um” and “uh”, so the real count may be higher.',
+    hi: 'स्पीच पहचान अक्सर "अं", "उम" छोड़ देती है, इसलिए असल संख्या ज़्यादा हो सकती है।',
+    te: 'స్పీచ్ గుర్తింపు తరచుగా "అం", "ఉమ్" వదిలేస్తుంది, కాబట్టి అసలు సంఖ్య ఎక్కువ ఉండవచ్చు.',
+  },
+  talkNoSpeech: {
+    en: 'No speech was recognised. Try again somewhere quieter, a little closer to the phone.',
+    hi: 'कोई बोली पहचानी नहीं गई। किसी शांत जगह पर, फ़ोन के थोड़ा पास से फिर कोशिश करें।',
+    te: 'ఏ మాటా గుర్తించబడలేదు. నిశ్శబ్ద ప్రదేశంలో, ఫోన్‌కు కొంచెం దగ్గరగా మళ్ళీ ప్రయత్నించండి.',
+  },
+  talkUnavailable: {
+    en: 'Speech recognition isn’t available on this phone. Installing or updating the Google app usually adds it.',
+    hi: 'इस फ़ोन पर स्पीच पहचान उपलब्ध नहीं है। Google ऐप इंस्टॉल या अपडेट करने से आमतौर पर यह मिल जाती है।',
+    te: 'ఈ ఫోన్‌లో స్పీచ్ గుర్తింపు అందుబాటులో లేదు. Google యాప్ ఇన్‌స్టాల్ లేదా అప్‌డేట్ చేస్తే సాధారణంగా వస్తుంది.',
+  },
+  talkOfflineMissing: {
+    en: 'Offline speech recognition for this language isn’t installed on your phone. You can download it in the phone’s settings (Google › Voice › Offline speech recognition), or use online recognition for this check.',
+    hi: 'इस भाषा के लिए ऑफ़लाइन स्पीच पहचान आपके फ़ोन में इंस्टॉल नहीं है। आप इसे फ़ोन की सेटिंग्स में डाउनलोड कर सकते हैं (Google › Voice › Offline speech recognition), या इस जाँच के लिए ऑनलाइन पहचान का उपयोग करें।',
+    te: 'ఈ భాషకు ఆఫ్‌లైన్ స్పీచ్ గుర్తింపు మీ ఫోన్‌లో ఇన్‌స్టాల్ కాలేదు. ఫోన్ సెట్టింగ్‌లలో దాన్ని డౌన్‌లోడ్ చేయవచ్చు (Google › Voice › Offline speech recognition), లేదా ఈ పరీక్షకు ఆన్‌లైన్ గుర్తింపు వాడండి.',
+  },
+  talkUseOnline: {
+    en: 'Use online recognition (sends this check’s audio to Google)',
+    hi: 'ऑनलाइन पहचान का उपयोग करें (इस जाँच की आवाज़ Google को जाएगी)',
+    te: 'ఆన్‌లైన్ గుర్తింపు వాడు (ఈ పరీక్ష శబ్దం Googleకి వెళ్తుంది)',
+  },
+  talkOnlineOn: {
+    en: 'Online recognition is on for this check.',
+    hi: 'इस जाँच के लिए ऑनलाइन पहचान चालू है।',
+    te: 'ఈ పరీక్షకు ఆన్‌లైన్ గుర్తింపు ఆన్‌లో ఉంది.',
+  },
+  talkError: { en: 'Speech recognition stopped: {code}', hi: 'स्पीच पहचान रुक गई: {code}', te: 'స్పీచ్ గుర్తింపు ఆగిపోయింది: {code}' },
+  talkAgain: { en: 'Try another topic', hi: 'दूसरा विषय आज़माएँ', te: 'మరో అంశం ప్రయత్నించండి' },
+  talkHistory: { en: 'Speaking checks', hi: 'बोलने की जाँचें', te: 'మాట్లాడే పరీక్షలు' },
+  talkNone: {
+    en: 'No speaking checks yet. Try the 1-minute check from Home.',
+    hi: 'अभी कोई बोलने की जाँच नहीं। होम से 1 मिनट की जाँच आज़माएँ।',
+    te: 'ఇంకా మాట్లాడే పరీక్షలు లేవు. హోమ్ నుండి 1 నిమిషం పరీక్ష ప్రయత్నించండి.',
+  },
+  wpmTrend: { en: 'Pace · recent speaking checks', hi: 'गति · हाल की बोलने की जाँचें', te: 'వేగం · ఇటీవలి మాట్లాడే పరీక్షలు' },
+  fillersPerMin: { en: '{n} fillers/min', hi: '{n} भराव/मिनट', te: '{n} పూరకాలు/నిమిషం' },
 } satisfies Record<string, L>;
 
 export type UiKey = keyof typeof UI;
