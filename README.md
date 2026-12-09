@@ -65,7 +65,7 @@ network) in `src/coach/`. The app's text and every exercise are available in **E
 ## Stack
 
 Expo SDK 58 (development build, **not** Expo Go) · React Native 0.88 · TypeScript strict · Expo Router ·
-Zustand · expo-sqlite · expo-file-system · expo-audio · Jest.
+Zustand · expo-sqlite · expo-file-system · expo-audio · @react-native-vector-icons/material-icons · Jest.
 
 ## Setup
 

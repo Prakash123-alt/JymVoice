@@ -12,7 +12,7 @@ import { useTheme } from '@/theme/useTheme';
 import { LevelBar } from './LevelBar';
 import { AnalysisSummary } from './SpeechResults';
 import { RecordingPlayer } from './RecordingPlayer';
-import { AppText, Button, Card } from './ui';
+import { AppText, Badge, Button, Card, Eyebrow, Icon, Row } from './ui';
 
 type Props = {
   title: string;
@@ -50,37 +50,51 @@ export function TakeRecorder({ title, instructions, sentence, saveLabel, onSave,
 
   return (
     <View style={{ gap: t.spacing.md }}>
-      <AppText variant="title" accessibilityRole="header">
-        {title}
-      </AppText>
-      <AppText color="textMuted">{instructions}</AppText>
-
-      <Card>
-        <AppText variant="caption" color="textMuted">
-          {tr('rcReadAloud')}
+      <View style={{ gap: t.spacing.xs }}>
+        <AppText variant="title" accessibilityRole="header">
+          {title}
         </AppText>
+        <AppText color="textMuted">{instructions}</AppText>
+      </View>
+
+      <Card tone="scene" padding="lg">
+        <Eyebrow>{tr('rcReadAloud')}</Eyebrow>
         <AppText variant="heading" style={styles.sentence}>
           “{sentence}”
         </AppText>
       </Card>
 
       {phase.kind === 'recording' && (
-        <View style={{ gap: t.spacing.sm }} accessibilityLiveRegion="polite">
-          <View style={styles.row}>
-            <View style={[styles.dot, { backgroundColor: t.colors.recording }]} />
-            <AppText variant="heading">{tr('rcRecording')}</AppText>
-            <AppText variant="metric" style={styles.timer} accessibilityLabel={tr('rcSecondsLeft', { n: Math.ceil(remainingMs / 1000) })}>
+        <Card padding="lg" style={styles.centered}>
+          <Badge label={tr('rcRecording')} tone="recording" pulse />
+          <View style={styles.centered} accessibilityLiveRegion="polite">
+            <AppText
+              variant="timer"
+              accessibilityLabel={tr('rcSecondsLeft', { n: Math.ceil(remainingMs / 1000) })}
+            >
               {formatClock(remainingMs + 999)}
+            </AppText>
+            <AppText variant="caption" color="textMuted" style={styles.tabular}>
+              {formatClock(maxSeconds * 1000)}
             </AppText>
           </View>
           <LevelBar levelDb={rec.levelDb} />
-          <Button label={tr('rcStop')} variant="danger" onPress={() => void rec.stop()} />
-        </View>
+          <Button
+            label={tr('rcStop')}
+            icon="stop"
+            variant="recording"
+            large
+            style={styles.stretch}
+            onPress={() => void rec.stop()}
+          />
+        </Card>
       )}
 
       {(phase.kind === 'idle' || phase.kind === 'requesting') && (
         <Button
           label={tr('rcStart')}
+          icon="mic"
+          large
           loading={phase.kind === 'requesting'}
           accessibilityHint={tr('rcUpTo', { n: maxSeconds })}
           onPress={() => void rec.start()}
@@ -88,28 +102,36 @@ export function TakeRecorder({ title, instructions, sentence, saveLabel, onSave,
       )}
 
       {phase.kind === 'denied' && (
-        <Card>
-          <AppText variant="heading">{tr('rcMicOff')}</AppText>
-          <AppText color="textMuted">{tr('rcMicOffBody')}</AppText>
+        <Card tone="danger" padding="lg">
+          <Row gap="sm">
+            <Icon name="mic-off" />
+            <AppText variant="bodyStrong" style={styles.flex}>
+              {tr('rcMicOff')}
+            </AppText>
+          </Row>
+          <AppText>{tr('rcMicOffBody')}</AppText>
           {phase.canAskAgain ? (
-            <Button label={tr('tryAgain')} onPress={() => void rec.start()} />
+            <Button label={tr('tryAgain')} icon="refresh" onPress={() => void rec.start()} />
           ) : (
-            <Button label={tr('rcOpenSettings')} onPress={() => void Linking.openSettings()} />
+            <Button label={tr('rcOpenSettings')} icon="settings" onPress={() => void Linking.openSettings()} />
           )}
         </Card>
       )}
 
       {phase.kind === 'error' && (
-        <Card>
-          <AppText color="danger" accessibilityRole="alert">
-            {phase.code === 'tooShort' ? tr('rcTooShort') : (phase.message ?? tr('rcFailed'))}
-          </AppText>
-          <Button label={tr('rcRecordAgain')} onPress={() => void rec.start()} />
+        <Card tone="danger" padding="lg">
+          <Row gap="sm" style={styles.top}>
+            <Icon name="error-outline" />
+            <AppText accessibilityRole="alert" style={styles.flex}>
+              {phase.code === 'tooShort' ? tr('rcTooShort') : (phase.message ?? tr('rcFailed'))}
+            </AppText>
+          </Row>
+          <Button label={tr('rcRecordAgain')} icon="mic" onPress={() => void rec.start()} />
         </Card>
       )}
 
       {phase.kind === 'done' && (
-        <View style={{ gap: t.spacing.sm }}>
+        <Card padding="lg" style={{ gap: t.spacing.md }}>
           <RecordingPlayer key={phase.uri} id="take" uri={phase.uri} label={tr('rcYourTake')} durationMs={phase.durationMs} />
           <AnalysisSummary analysis={phase.analysis} />
           {saveError && (
@@ -117,17 +139,19 @@ export function TakeRecorder({ title, instructions, sentence, saveLabel, onSave,
               {saveError}
             </AppText>
           )}
-          <Button label={saveLabel} loading={saving} onPress={() => void save()} />
-          <Button label={tr('rcReRecord')} variant="secondary" disabled={saving} onPress={() => void rec.start()} />
-        </View>
+          <Button label={saveLabel} icon="arrow-forward" loading={saving} onPress={() => void save()} />
+          <Button label={tr('rcReRecord')} icon="replay" variant="secondary" disabled={saving} onPress={() => void rec.start()} />
+        </Card>
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  sentence: { fontSize: 19, lineHeight: 27 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  dot: { width: 12, height: 12, borderRadius: 6 },
-  timer: { marginLeft: 'auto' },
+  sentence: { fontSize: 20, lineHeight: 28 },
+  centered: { alignItems: 'center' },
+  stretch: { alignSelf: 'stretch' },
+  tabular: { fontVariant: ['tabular-nums'] },
+  flex: { flex: 1 },
+  top: { alignItems: 'flex-start' },
 });

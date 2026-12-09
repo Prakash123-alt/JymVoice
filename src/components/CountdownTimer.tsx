@@ -1,11 +1,41 @@
 import { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
 import { useT } from '@/i18n/useT';
 import { formatClock } from '@/lib/dates';
 import { useTheme } from '@/theme/useTheme';
 
-import { AppText, Button } from './ui';
+import { AppText, Button, Eyebrow, Row } from './ui';
+
+const TICKS = 25;
+const SIZE = 208;
+const RADIUS = 88;
+
+/** Radial tick gauge: ticks light up as the exercise progresses (270° arc, drawn with Views). */
+function Gauge({ fraction }: { fraction: number }) {
+  const t = useTheme();
+  const lit = Math.round(fraction * TICKS);
+  return (
+    <View style={{ width: SIZE, height: SIZE }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {Array.from({ length: TICKS }, (_, i) => {
+        const angle = -135 + (270 * i) / (TICKS - 1);
+        const on = i < lit;
+        return (
+          <View
+            key={i}
+            style={[
+              styles.tick,
+              {
+                backgroundColor: on ? t.colors.secondary : t.colors.border,
+                transform: [{ rotate: `${angle}deg` }, { translateY: -RADIUS }],
+              },
+            ]}
+          />
+        );
+      })}
+    </View>
+  );
+}
 
 /** Start / pause / reset countdown for one exercise. Give it a `key` per exercise so it starts fresh. */
 export function CountdownTimer({ seconds }: { seconds: number }) {
@@ -20,10 +50,13 @@ export function CountdownTimer({ seconds }: { seconds: number }) {
     const id = setInterval(() => {
       const left = Math.max(0, (endsAt.current ?? Date.now()) - Date.now());
       setRemainingMs(left);
-      if (left === 0) setRunning(false);
+      if (left === 0) {
+        setRunning(false);
+        AccessibilityInfo.announceForAccessibility(t('timeUp'));
+      }
     }, 250);
     return () => clearInterval(id);
-  }, [running]);
+  }, [running, t]);
 
   const start = () => {
     endsAt.current = Date.now() + remainingMs;
@@ -34,40 +67,53 @@ export function CountdownTimer({ seconds }: { seconds: number }) {
   const fraction = total > 0 ? 1 - remainingMs / total : 0;
 
   return (
-    <View style={{ gap: theme.spacing.sm }}>
-      <AppText
-        variant="metric"
-        center
-        color={done ? 'accent' : 'text'}
-        accessibilityLiveRegion="polite"
-        accessibilityLabel={done ? t('timeUp') : formatClock(remainingMs)}
-      >
-        {done ? t('timeUp') : formatClock(remainingMs + 999)}
-      </AppText>
-      <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.colors.surfaceAlt, overflow: 'hidden' }}>
-        <View style={{ width: `${Math.round(fraction * 100)}%`, height: '100%', backgroundColor: theme.colors.accent }} />
+    <View style={{ gap: theme.spacing.md, alignItems: 'center' }}>
+      <View style={styles.gaugeWrap}>
+        <Gauge fraction={fraction} />
+        <View style={styles.center}>
+          <AppText
+            variant="timer"
+            color={done ? 'success' : 'text'}
+            accessibilityLabel={done ? t('timeUp') : formatClock(remainingMs + 999)}
+          >
+            {done ? '0:00' : formatClock(remainingMs + 999)}
+          </AppText>
+          <Eyebrow>{done ? t('timeUp') : formatClock(total)}</Eyebrow>
+        </View>
       </View>
-      <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
+      <Row gap="sm" style={styles.full}>
         {running ? (
-          <Button label={t('timerPause')} variant="secondary" style={{ flex: 1 }} onPress={() => setRunning(false)} />
+          <Button label={t('timerPause')} icon="pause" variant="secondary" large style={styles.flex} onPress={() => setRunning(false)} />
         ) : (
           <Button
             label={remainingMs === total ? t('timerStart') : t('timerResume')}
-            variant="secondary"
-            style={{ flex: 1 }}
+            icon="play-arrow"
+            variant="highlight"
+            large
+            style={styles.flex}
             disabled={done}
             onPress={start}
           />
         )}
         <Button
           label={t('timerReset')}
-          variant="ghost"
+          icon="replay"
+          variant="outline"
+          large
           onPress={() => {
             setRunning(false);
             setRemainingMs(total);
           }}
         />
-      </View>
+      </Row>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  gaugeWrap: { width: SIZE, height: SIZE - 24, alignItems: 'center' },
+  center: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', paddingTop: 8 },
+  tick: { position: 'absolute', left: SIZE / 2 - 2, top: SIZE / 2 - 7, width: 4, height: 14, borderRadius: 2 },
+  full: { alignSelf: 'stretch' },
+  flex: { flex: 1 },
+});

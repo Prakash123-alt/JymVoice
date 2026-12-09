@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import {
   compareTakes,
@@ -9,9 +9,10 @@ import {
 } from '@/audio-metrics/speech';
 import type { Translate } from '@/i18n';
 import { useT } from '@/i18n/useT';
+import type { ColorName } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
-import { AppText, Card } from './ui';
+import { AppText, Card, Eyebrow, Icon, Row, type IconName } from './ui';
 
 function formatValue(key: MetricKey, v: number, t: Translate): string {
   switch (key) {
@@ -40,40 +41,61 @@ export function AnalysisSummary({ analysis }: { analysis: SpeechAnalysis }) {
   if (rows.length === 0 || analysis.speakingSeconds === 0) return null;
   return (
     <View style={{ gap: theme.spacing.xs }}>
-      <AppText variant="caption" color="textMuted">
-        {t('measuredTitle')}
-      </AppText>
+      <Eyebrow>{t('measuredTitle')}</Eyebrow>
       {rows.map(({ key, v }) => (
-        <AppText key={key}>
-          {t(`m_${key}`)}: <AppText color="textMuted">{formatValue(key, v, t)}</AppText>
-        </AppText>
+        <Row key={key} style={styles.metricRow}>
+          <AppText style={styles.flex}>{t(`m_${key}`)}</AppText>
+          <AppText variant="bodyStrong" style={styles.tabular}>
+            {formatValue(key, v, t)}
+          </AppText>
+        </Row>
       ))}
     </View>
   );
 }
 
+const VERDICT: Record<'better' | 'worse' | 'same', { icon: IconName; color: ColorName }> = {
+  better: { icon: 'trending-up', color: 'success' },
+  worse: { icon: 'trending-down', color: 'warning' },
+  same: { icon: 'trending-flat', color: 'textMuted' },
+};
+
 /** Before → after for each measured value, marked better / worse / about the same. */
 export function ComparisonCard({ before, after }: { before: SpeechAnalysis; after: SpeechAnalysis }) {
   const { t, lang } = useT();
-  const theme = useTheme();
   const rows = compareTakes(before, after, lang);
-  const verdict = (c: Comparison) => (c.better === null ? t('same') : c.better ? t('better') : t('worse'));
-  const color = (c: Comparison): 'textMuted' | 'accent' | 'danger' =>
-    c.better === null ? 'textMuted' : c.better ? 'accent' : 'danger';
+  const kind = (c: Comparison) => (c.better === null ? 'same' : c.better ? 'better' : 'worse');
   return (
-    <Card>
+    <Card padding="lg">
       <AppText variant="heading" accessibilityRole="header">
         {t('compareTitle')}
       </AppText>
-      {rows.map((c) => (
-        <View key={c.key} style={{ gap: 2, marginBottom: theme.spacing.xs }}>
-          <AppText>{t(`m_${c.key}`)}</AppText>
-          <AppText color="textMuted">
-            {formatValue(c.key, c.before, t)} → {formatValue(c.key, c.after, t)} ·{' '}
-            <AppText color={color(c)}>{verdict(c)}</AppText>
-          </AppText>
-        </View>
-      ))}
+      {rows.map((c) => {
+        const k = kind(c);
+        const before = formatValue(c.key, c.before, t);
+        const after = formatValue(c.key, c.after, t);
+        return (
+          <View
+            key={c.key}
+            accessible
+            accessibilityLabel={`${t(`m_${c.key}`)}: ${before} → ${after}, ${t(k)}`}
+            style={styles.compareRow}
+          >
+            <View style={styles.flex}>
+              <AppText variant="bodyStrong">{t(`m_${c.key}`)}</AppText>
+              <AppText variant="caption" color="textMuted" style={styles.tabular}>
+                {before} → {after}
+              </AppText>
+            </View>
+            <Row gap="xs">
+              <Icon name={VERDICT[k].icon} size={20} color={VERDICT[k].color} />
+              <AppText variant="caption" color={VERDICT[k].color === 'textMuted' ? 'textMuted' : 'text'}>
+                {t(k)}
+              </AppText>
+            </Row>
+          </View>
+        );
+      })}
       <AppText variant="caption" color="textMuted">
         {t('approxNote')}
       </AppText>
@@ -84,13 +106,27 @@ export function ComparisonCard({ before, after }: { before: SpeechAnalysis; afte
 export function TipsCard({ analysis }: { analysis: SpeechAnalysis }) {
   const { t, lang } = useT();
   return (
-    <Card>
-      <AppText variant="heading" accessibilityRole="header">
-        {t('tipsTitle')}
-      </AppText>
+    <Card tone="highlight" padding="lg">
+      <Row gap="sm">
+        <Icon name="lightbulb-outline" />
+        <AppText variant="heading" accessibilityRole="header">
+          {t('tipsTitle')}
+        </AppText>
+      </Row>
       {tipsFor(analysis, lang).map((k) => (
-        <AppText key={k}>• {t(k)}</AppText>
+        <Row key={k} gap="sm" style={styles.top}>
+          <Icon name="check" size={18} />
+          <AppText style={styles.flex}>{t(k)}</AppText>
+        </Row>
       ))}
     </Card>
   );
 }
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  top: { alignItems: 'flex-start' },
+  tabular: { fontVariant: ['tabular-nums'] },
+  metricRow: { justifyContent: 'space-between', minHeight: 32 },
+  compareRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
+});

@@ -5,7 +5,7 @@ import { forwardRef, useImperativeHandle, useState } from 'react';
 import { DRONE_SAMPLE_RATE, encodeWav16, saHz, synthTanpura, type SaNote } from '@/audio-metrics/drone';
 import { useT } from '@/i18n/useT';
 
-import { AppText, Button, Card } from './ui';
+import { Button } from './ui';
 
 /** Writes (once) and returns the cached drone file for this Sa. */
 async function droneFile(note: SaNote): Promise<string> {
@@ -54,14 +54,14 @@ export const DronePlayer = forwardRef<DroneHandle, { sa: SaNote }>(function Dron
   };
 
   return (
-    <Card>
-      <AppText variant="heading">{t('droneTitle', { sa })}</AppText>
-      <Button
-        label={status.playing ? t('droneStop') : t('dronePlay')}
-        variant="secondary"
-        loading={busy}
-        onPress={() => void toggle()}
-      />
-    </Card>
+    <Button
+      label={t('droneTitle', { sa })}
+      icon={status.playing ? 'stop' : 'music-note'}
+      variant={status.playing ? 'highlight' : 'secondary'}
+      selected={status.playing}
+      accessibilityHint={status.playing ? t('droneStop') : t('dronePlay')}
+      loading={busy}
+      onPress={() => void toggle()}
+    />
   );
 });

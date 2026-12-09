@@ -4,12 +4,13 @@ import { useState } from 'react';
 import { Alert } from 'react-native';
 
 import { CheckRow, ChoiceChips, Field } from '@/components/form';
-import { AppText, Button, Card, Screen } from '@/components/ui';
+import { AppText, Button, Card, Eyebrow, ListRow, Screen, ScreenHeader } from '@/components/ui';
 import { LANGUAGE_NAMES, LANGUAGES } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { deleteAllUserData } from '@/services/recordings';
 import { cancelReminders, parseTime, scheduleDailyReminder } from '@/services/reminders';
 import { useSettingsStore } from '@/state/settingsStore';
+import type { ThemeMode } from '@/theme/tokens';
 
 export default function Settings() {
   const db = useSQLiteContext();
@@ -20,6 +21,8 @@ export default function Settings() {
   const setReadAloud = useSettingsStore((s) => s.setReadAloud);
   const reminderTime = useSettingsStore((s) => s.reminderTime);
   const setReminderTime = useSettingsStore((s) => s.setReminderTime);
+  const themeMode = useSettingsStore((s) => s.themeMode);
+  const setThemeMode = useSettingsStore((s) => s.setThemeMode);
   const { t, lang } = useT();
   const [deleting, setDeleting] = useState(false);
   const [reminderMsg, setReminderMsg] = useState<string | null>(null);
@@ -66,77 +69,106 @@ export default function Settings() {
     ]);
   };
 
+  const themes: { value: ThemeMode; label: string }[] = [
+    { value: 'system', label: t('themeSystem') },
+    { value: 'light', label: t('themeLight') },
+    { value: 'dark', label: t('themeDark') },
+  ];
+
   return (
-    <Screen scroll edges={['bottom']}>
+    <Screen scroll header={<ScreenHeader title={t('settings')} />}>
       <Card>
-        <AppText variant="heading">{t('language')}</AppText>
+        <Eyebrow>{t('language')}</Eyebrow>
         <ChoiceChips
           options={LANGUAGES.map((l) => ({ value: l, label: LANGUAGE_NAMES[l] }))}
           value={lang}
           onChange={(l) => void setLanguage(db, l)}
+          accessibilityLabel={t('language')}
         />
       </Card>
 
       <Card>
-        <AppText variant="heading">{t('coachProfile')}</AppText>
-        {profile ? (
-          <AppText color="textMuted">
-            {[profile.name, t(`goal_${profile.goal}` as const), t(`level_${profile.level}` as const)]
-              .filter(Boolean)
-              .join(' · ')}
-          </AppText>
-        ) : null}
-        <Button
-          label={profile ? t('editProfile') : t('setUpCoach')}
-          variant="secondary"
+        <Eyebrow>{t('appearance')}</Eyebrow>
+        <ChoiceChips
+          grid
+          options={themes}
+          value={themeMode}
+          onChange={(m) => void setThemeMode(db, m)}
+          accessibilityLabel={t('appearance')}
+        />
+      </Card>
+
+      <Card>
+        <Eyebrow>{t('coachProfile')}</Eyebrow>
+        <ListRow
+          icon="tune"
+          iconTone="highlight"
+          title={profile ? t('editProfile') : t('setUpCoach')}
+          subtitle={
+            profile
+              ? [profile.name, t(`goal_${profile.goal}` as const), t(`level_${profile.level}` as const)]
+                  .filter(Boolean)
+                  .join(' · ')
+              : undefined
+          }
           onPress={() => router.push('/coach/profile')}
         />
       </Card>
 
       <Card>
-        <AppText variant="heading">{t('readAloud')}</AppText>
-        <AppText variant="caption" color="textMuted">
-          {t('readAloudHint')}
-        </AppText>
-        <CheckRow label={t('readAloud')} value={readAloud} onChange={(v) => void setReadAloud(db, v)} />
-      </Card>
-
-      <Card>
-        <AppText variant="heading">{t('reminderTitle')}</AppText>
+        <Eyebrow>{t('sessionControls')}</Eyebrow>
         <CheckRow
-          label={t('reminderOn')}
+          icon="volume-up"
+          label={t('readAloud')}
+          hint={t('readAloudHint')}
+          value={readAloud}
+          onChange={(v) => void setReadAloud(db, v)}
+        />
+        <CheckRow
+          icon="notifications-none"
+          label={t('reminderTitle')}
+          hint={reminder ? t('reminderSet', { time: `${pad(reminder.hour)}:${pad(reminder.minute)}` }) : t('reminderOn')}
           value={reminder !== null}
           onChange={(on) => void applyReminder(on ? '08:00' : null)}
         />
         {reminder ? (
-          <>
-            <Field label={t('reminderAt')}>
-              <ChoiceChips
-                options={[6, 7, 8, 9, 10, 12, 15, 17, 18, 19, 20, 21].map((h) => ({ value: h, label: `${pad(h)}:—` }))}
-                value={reminder.hour}
-                onChange={(h) => void applyReminder(`${pad(h)}:${pad(reminder.minute)}`)}
-              />
-              <ChoiceChips
-                options={[0, 15, 30, 45].map((m) => ({ value: m, label: `—:${pad(m)}` }))}
-                value={reminder.minute}
-                onChange={(m) => void applyReminder(`${pad(reminder.hour)}:${pad(m)}`)}
-              />
-            </Field>
-          </>
+          <Field label={t('reminderAt')}>
+            <ChoiceChips
+              options={[6, 7, 8, 9, 10, 12, 15, 17, 18, 19, 20, 21].map((h) => ({ value: h, label: `${pad(h)}:—` }))}
+              value={reminder.hour}
+              onChange={(h) => void applyReminder(`${pad(h)}:${pad(reminder.minute)}`)}
+            />
+            <ChoiceChips
+              grid
+              options={[0, 15, 30, 45].map((m) => ({ value: m, label: `—:${pad(m)}` }))}
+              value={reminder.minute}
+              onChange={(m) => void applyReminder(`${pad(reminder.hour)}:${pad(m)}`)}
+            />
+          </Field>
         ) : null}
-        {reminderMsg ? <AppText color="textMuted">{reminderMsg}</AppText> : null}
+        {reminderMsg ? (
+          <AppText variant="caption" color="textMuted" accessibilityLiveRegion="polite">
+            {reminderMsg}
+          </AppText>
+        ) : null}
       </Card>
 
       <Card>
-        <AppText variant="heading">{t('privacyTitle')}</AppText>
-        <AppText color="textMuted">{t('privacyBody')}</AppText>
+        <Eyebrow>{t('privacyTitle')}</Eyebrow>
+        <ListRow icon="lock" iconTone="highlight" title={t('privateOffline')} subtitle={t('privacyBody')} />
       </Card>
 
       <Card>
-        <AppText variant="heading">{t('deleteTitle')}</AppText>
-        <AppText color="textMuted">{t('deleteBody')}</AppText>
-        <Button label={t('deleteTitle')} variant="danger" loading={deleting} onPress={confirmDelete} />
+        <Eyebrow>{t('deleteTitle')}</Eyebrow>
+        <AppText variant="caption" color="textMuted">
+          {t('deleteBody')}
+        </AppText>
+        <Button label={t('deleteTitle')} icon="delete-outline" variant="danger" loading={deleting} onPress={confirmDelete} />
       </Card>
+
+      <AppText variant="caption" color="textMuted" center>
+        {t('footerPrivate')}
+      </AppText>
     </Screen>
   );
 }

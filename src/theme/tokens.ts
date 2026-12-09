@@ -1,36 +1,71 @@
 /**
- * Design tokens. Two palettes (light/dark) with identical keys so every
- * component can be theme-agnostic. Contrast of `text` and `textMuted` against
- * `background`/`surface` meets WCAG AA (4.5:1) in both palettes.
+ * Design tokens (VoiceGym "bento" design system). Two palettes (light/dark)
+ * with identical keys so every component can be theme-agnostic. Every
+ * `onX` colour meets WCAG AA (4.5:1) against `x` in both palettes, and `text` /
+ * `textMuted` meet it against `background`, `surface` and `surfaceAlt`.
+ *
+ * Roles: `primary` is the jet-black (light) / lime (dark) pill action;
+ * `primaryContainer` is the lime highlight; `secondaryContainer` is the
+ * periwinkle scene card; `secondary` is the periwinkle accent for meters.
  */
 export const palettes = {
   light: {
-    background: '#F7F7F5',
+    background: '#E6E8EC',
     surface: '#FFFFFF',
-    surfaceAlt: '#EEEEEA',
-    border: '#DDDDD6',
-    text: '#16181D',
-    textMuted: '#5A5F6B',
-    primary: '#2F5BD3',
+    surfaceAlt: '#F4F5F7',
+    surfaceContainer: '#ECEEF2',
+    border: '#D8DCE3',
+    outline: '#6B7280',
+    text: '#111315',
+    textMuted: '#5E6470',
+    primary: '#111315',
     onPrimary: '#FFFFFF',
-    accent: '#0E8A6E',
-    danger: '#C2362B',
+    primaryContainer: '#D9FF00',
+    onPrimaryContainer: '#111315',
+    secondary: '#3B66D9',
+    onSecondary: '#FFFFFF',
+    secondaryContainer: '#9CB9FF',
+    onSecondaryContainer: '#111315',
+    accent: '#3B66D9',
+    danger: '#BA1A1A',
     onDanger: '#FFFFFF',
-    recording: '#D93B30',
+    dangerContainer: '#FFDAD6',
+    onDangerContainer: '#410002',
+    success: '#15803D',
+    onSuccess: '#FFFFFF',
+    warning: '#B45309',
+    onWarning: '#FFFFFF',
+    recording: '#DC2626',
+    onRecording: '#FFFFFF',
   },
   dark: {
-    background: '#0F1115',
-    surface: '#181B21',
-    surfaceAlt: '#22262E',
-    border: '#2E333D',
-    text: '#F1F2F4',
-    textMuted: '#A4AAB6',
-    primary: '#7C9BFF',
-    onPrimary: '#0F1115',
-    accent: '#3FC7A2',
-    danger: '#FF7A6E',
-    onDanger: '#0F1115',
-    recording: '#FF6B5E',
+    background: '#111315',
+    surface: '#1A1D21',
+    surfaceAlt: '#23272D',
+    surfaceContainer: '#2C3138',
+    border: '#2E333B',
+    outline: '#8B929E',
+    text: '#F4F5F7',
+    textMuted: '#9CA3AF',
+    primary: '#D9FF00',
+    onPrimary: '#111315',
+    primaryContainer: '#262D0A',
+    onPrimaryContainer: '#D9FF00',
+    secondary: '#9CB9FF',
+    onSecondary: '#0B132B',
+    secondaryContainer: '#1E2B4D',
+    onSecondaryContainer: '#DCE6FF',
+    accent: '#9CB9FF',
+    danger: '#FFB4AB',
+    onDanger: '#690005',
+    dangerContainer: '#93000A',
+    onDangerContainer: '#FFDAD6',
+    success: '#4ADE80',
+    onSuccess: '#052E16',
+    warning: '#FBBF24',
+    onWarning: '#451A03',
+    recording: '#DC2626',
+    onRecording: '#FFFFFF',
   },
 } as const;
 
@@ -56,15 +91,35 @@ export const radius = {
 export const fontFamily = 'Inter';
 
 export const typography = {
-  display: { fontFamily, fontSize: 32, lineHeight: 38, fontWeight: '700' },
-  title: { fontFamily, fontSize: 22, lineHeight: 28, fontWeight: '700' },
-  heading: { fontFamily, fontSize: 17, lineHeight: 22, fontWeight: '600' },
-  body: { fontFamily, fontSize: 16, lineHeight: 22, fontWeight: '400' },
-  caption: { fontFamily, fontSize: 13, lineHeight: 18, fontWeight: '400' },
-  metric: { fontFamily, fontSize: 28, lineHeight: 32, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  display: { fontFamily, fontSize: 32, lineHeight: 38, fontWeight: '700', letterSpacing: -0.6 },
+  title: { fontFamily, fontSize: 28, lineHeight: 34, fontWeight: '700', letterSpacing: -0.4 },
+  heading: { fontFamily, fontSize: 20, lineHeight: 26, fontWeight: '600', letterSpacing: -0.2 },
+  body: { fontFamily, fontSize: 16, lineHeight: 24, fontWeight: '400' },
+  bodyStrong: { fontFamily, fontSize: 16, lineHeight: 24, fontWeight: '600' },
+  caption: { fontFamily, fontSize: 13, lineHeight: 18, fontWeight: '400', letterSpacing: 0.1 },
+  label: {
+    fontFamily,
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '600',
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+  },
+  metric: { fontFamily, fontSize: 32, lineHeight: 38, fontWeight: '700', letterSpacing: -0.6, fontVariant: ['tabular-nums'] },
+  timer: { fontFamily, fontSize: 48, lineHeight: 56, fontWeight: '700', letterSpacing: -1, fontVariant: ['tabular-nums'] },
 } as const;
 
 export type TypographyVariant = keyof typeof typography;
 
 /** Minimum touch target (Android 48dp, iOS 44pt) — use the larger. */
 export const MIN_TOUCH = 48;
+/** Larger targets for the live session, used at arm's length. */
+export const LARGE_TOUCH = 56;
+
+export const motion = {
+  stateChange: 120,
+  surfaceEnter: 240,
+  recordingPulse: 1400,
+} as const;
+
+export type ThemeMode = 'system' | 'light' | 'dark';

@@ -1,5 +1,4 @@
 import { File } from 'expo-file-system';
-import { Stack } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import {
   ExpoSpeechRecognitionModule,
@@ -7,7 +6,7 @@ import {
   type ExpoSpeechRecognitionErrorCode,
 } from 'expo-speech-recognition';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking } from 'react-native';
+import { ActivityIndicator, Linking, StyleSheet } from 'react-native';
 
 import { analyseBuffer } from '@/audio-metrics';
 import {
@@ -21,11 +20,13 @@ import {
   type SpeechAnalysis,
 } from '@/audio-metrics/speech';
 import { AnalysisSummary, TipsCard } from '@/components/SpeechResults';
-import { AppText, Button, Card, Screen } from '@/components/ui';
+import { AppText, Badge, Button, Card, Eyebrow, Icon, IconCircle, Row, Screen, ScreenHeader } from '@/components/ui';
 import { TALK_TOPICS } from '@/content/talkTopics';
 import { insertTalkCheck } from '@/db/talkRepository';
 import { pick, type Lang } from '@/i18n';
 import { useT } from '@/i18n/useT';
+import { formatClock } from '@/lib/dates';
+import { useTheme } from '@/theme/useTheme';
 
 const TALK_SECONDS = 60;
 const FRAME_MS = 40;
@@ -67,6 +68,7 @@ async function analyseAudioFile(uri: string | null, wordCount: number, fillerCou
 export default function TalkScreen() {
   const db = useSQLiteContext();
   const { t, lang } = useT();
+  const theme = useTheme();
   const [topicIndex, setTopicIndex] = useState(() => Math.floor(Math.random() * TALK_TOPICS.length));
   const topic = TALK_TOPICS[topicIndex % TALK_TOPICS.length] ?? { id: 'free', text: { en: '', hi: '', te: '' } };
   const [phase, setPhase] = useState<Phase>({ kind: 'ready' });
@@ -210,75 +212,96 @@ export default function TalkScreen() {
 
   const [lo, hi] = PACE_RANGE[lang];
 
-  return (
-    <Screen scroll edges={['bottom']}>
-      <Stack.Screen options={{ title: t('talkTitle') }} />
+  const newTopic = () => {
+    setTopicIndex((i) => i + 1);
+    setPhase({ kind: 'ready' });
+  };
 
-      <Card>
-        <AppText variant="caption" color="textMuted">
-          {t('talkTopic')}
-        </AppText>
+  const footer =
+    phase.kind === 'ready' ? (
+      <Button label={t('talkStart')} icon="mic" large onPress={() => void start(online)} />
+    ) : phase.kind === 'done' ? (
+      <Button label={t('talkAgain')} icon="refresh" onPress={newTopic} />
+    ) : phase.kind === 'listening' ? (
+      <Button label={t('talkStop')} icon="stop" variant="recording" large onPress={() => ExpoSpeechRecognitionModule.stop()} />
+    ) : undefined;
+
+  return (
+    <Screen scroll header={<ScreenHeader eyebrow={t('practiceFeedback')} title={t('talkTitle')} />} footer={footer}>
+      <Card tone="scene" padding="lg">
+        <Row gap="sm">
+          <IconCircle name="topic" />
+          <Eyebrow>{t('talkTopic')}</Eyebrow>
+        </Row>
         <AppText variant="heading">{pick(topic.text, lang)}</AppText>
         {phase.kind === 'ready' || phase.kind === 'done' || phase.kind === 'error' ? (
-          <Button
-            label={t('talkNewTopic')}
-            variant="ghost"
-            onPress={() => {
-              setTopicIndex((i) => i + 1);
-              setPhase({ kind: 'ready' });
-            }}
-          />
+          <Button label={t('talkNewTopic')} icon="shuffle" variant="outline" onPress={newTopic} />
         ) : null}
       </Card>
 
       {online ? (
-        <AppText variant="caption" color="textMuted">
-          {t('talkOnlineOn')}
-        </AppText>
-      ) : null}
+        <Badge label={t('talkOnlineOn')} tone="container" icon="cloud-queue" />
+      ) : (
+        <Badge label={t('onDevice')} tone="container" icon="lock" />
+      )}
 
-      {phase.kind === 'ready' ? (
-        <>
-          <AppText color="textMuted">{t('talkHomeBody')}</AppText>
-          <Button label={t('talkStart')} onPress={() => void start(online)} />
-        </>
-      ) : null}
+      {phase.kind === 'ready' ? <AppText color="textMuted">{t('talkHomeBody')}</AppText> : null}
 
       {phase.kind === 'listening' ? (
-        <Card>
-          <AppText variant="heading" accessibilityLiveRegion="polite">
-            {t('talkTimeLeft', { n: secondsLeft })}
+        <Card padding="lg" style={styles.centered}>
+          <Badge label={t('micLive')} tone="recording" pulse />
+          <AppText variant="timer" accessibilityLabel={t('talkTimeLeft', { n: secondsLeft })}>
+            {formatClock(secondsLeft * 1000)}
           </AppText>
-          <AppText color="textMuted">{t('talkListening')}</AppText>
-          {live ? <AppText>{live}</AppText> : null}
-          <Button label={t('talkStop')} variant="danger" onPress={() => ExpoSpeechRecognitionModule.stop()} />
+          <AppText color="textMuted" center>
+            {t('talkListening')}
+          </AppText>
+          {live ? (
+            <Card tone="alt" style={styles.stretch}>
+              <AppText>{live}</AppText>
+            </Card>
+          ) : null}
         </Card>
       ) : null}
 
-      {phase.kind === 'analysing' ? <AppText color="textMuted">{t('talkAnalysing')}</AppText> : null}
+      {phase.kind === 'analysing' ? (
+        <Card padding="lg" style={styles.centered}>
+          <ActivityIndicator color={theme.colors.text} size="large" />
+          <AppText color="textMuted" accessibilityLiveRegion="polite">
+            {t('talkAnalysing')}
+          </AppText>
+        </Card>
+      ) : null}
 
       {phase.kind === 'error' ? (
-        <Card>
-          <AppText color="danger" accessibilityRole="alert">
-            {phase.message}
-          </AppText>
-          {phase.offlineMissing ? <Button label={t('talkUseOnline')} variant="secondary" onPress={useOnlineNow} /> : null}
-          {phase.openSettings ? (
-            <Button label={t('rcOpenSettings')} variant="secondary" onPress={() => void Linking.openSettings()} />
+        <Card tone="danger" padding="lg">
+          <Row gap="sm" style={styles.top}>
+            <Icon name="error-outline" />
+            <AppText accessibilityRole="alert" style={styles.flex}>
+              {phase.message}
+            </AppText>
+          </Row>
+          {phase.offlineMissing ? (
+            <Button label={t('talkUseOnline')} icon="cloud-queue" variant="outline" onPress={useOnlineNow} />
           ) : null}
-          <Button label={t('tryAgain')} onPress={() => void start(online)} />
+          {phase.openSettings ? (
+            <Button label={t('rcOpenSettings')} icon="settings" variant="outline" onPress={() => void Linking.openSettings()} />
+          ) : null}
+          <Button label={t('tryAgain')} icon="refresh" onPress={() => void start(online)} />
         </Card>
       ) : null}
 
       {phase.kind === 'done' ? (
         <>
-          <Card>
-            <AppText variant="heading">
+          <Card tone="highlight" padding="lg">
+            <AppText variant="heading" accessibilityRole="header">
               {t('talkWords', { n: phase.result.words, s: Math.round(phase.result.analysis.speakingSeconds) })}
             </AppText>
             <AppText variant="caption" color="textMuted">
               {t('talkTarget', { lo, hi })}
             </AppText>
+          </Card>
+          <Card padding="lg">
             <AnalysisSummary analysis={phase.result.analysis} />
             <AppText>
               {phase.result.fillers.size
@@ -293,20 +316,18 @@ export default function TalkScreen() {
           </Card>
           <TipsCard analysis={phase.result.analysis} />
           <Card>
-            <AppText variant="caption" color="textMuted">
-              {t('talkTranscript')}
-            </AppText>
+            <Eyebrow>{t('talkTranscript')}</Eyebrow>
             <AppText>{phase.result.transcript}</AppText>
           </Card>
-          <Button
-            label={t('talkAgain')}
-            onPress={() => {
-              setTopicIndex((i) => i + 1);
-              setPhase({ kind: 'ready' });
-            }}
-          />
         </>
       ) : null}
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  top: { alignItems: 'flex-start' },
+  centered: { alignItems: 'center' },
+  stretch: { alignSelf: 'stretch' },
+});

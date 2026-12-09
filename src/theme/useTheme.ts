@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { useColorScheme } from 'react-native';
 
+import { useSettingsStore } from '@/state/settingsStore';
+
 import { palettes, radius, spacing, typography, type Palette } from './tokens';
 
 export type Theme = {
@@ -12,7 +14,9 @@ export type Theme = {
 };
 
 export function useTheme(): Theme {
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const system = useColorScheme();
+  const mode = useSettingsStore((s) => s.themeMode);
+  const scheme = mode === 'system' ? (system === 'dark' ? 'dark' : 'light') : mode;
   return useMemo(
     () => ({ scheme, colors: palettes[scheme], spacing, radius, typography }),
     [scheme],

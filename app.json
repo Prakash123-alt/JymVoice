@@ -72,15 +72,16 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 200,
-          "backgroundColor": "#F7F7F5",
+          "backgroundColor": "#E6E8EC",
           "dark": {
             "image": "./assets/splash-icon.png",
-            "backgroundColor": "#0F1115"
+            "backgroundColor": "#111315"
           }
         }
       ],
       "expo-notifications",
-      "expo-speech-recognition"
+      "expo-speech-recognition",
+      "@react-native-vector-icons/material-icons"
     ],
     "experiments": {
       "typedRoutes": true

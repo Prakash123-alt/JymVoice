@@ -1,10 +1,10 @@
-import { router, Stack, useLocalSearchParams, usePreventRemove } from 'expo-router';
+import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import { TakeRecorder } from '@/components/TakeRecorder';
-import { AppText, Button, Card, Screen } from '@/components/ui';
+import { AppText, Button, Card, ListRow, NumberDot, Screen, ScreenHeader } from '@/components/ui';
 import { BASELINE_SENTENCE } from '@/content/scripts';
 import { planFor, type ExerciseId } from '@/content/workoutPlan';
 import { createSession, finishSession } from '@/db/repositories';
@@ -56,75 +56,108 @@ export default function Workout() {
   const plan = planFor(mode);
   const warmupSteps = plan.filter((s) => s.id !== 'proof');
 
+  const stages = [tr('wkStepBaseline'), tr('wkStepWarmup'), tr('wkStepCompare')];
+  const stageIndex = step === 'baseline' ? 0 : step === 'warmup' ? 1 : 2;
+
   return (
-    <>
-      <Stack.Screen
-        options={{
-          title: mode === 'quick' ? tr('wkTitleQuick') : tr('wkTitleFull'),
-          headerLeft: () => <Button label={tr('close')} variant="ghost" onPress={() => router.back()} />,
-        }}
-      />
-      <Screen scroll edges={['bottom']}>
-        {step === 'baseline' && (
-          <TakeRecorder
-            title={tr('wkBaselineTitle')}
-            instructions={tr('wkBaselineBody')}
-            sentence={sentence}
-            saveLabel={tr('wkBaselineSave')}
-            onSave={async (take) => {
-              // Reuse the session if a previous save attempt created it.
-              let id = useWorkoutStore.getState().sessionId;
-              if (id === null) {
-                id = (await createSession(db, mode)).id;
-                setSession(id);
-              }
-              await saveTake(db, id, 'baseline', take);
-              goTo('warmup');
-            }}
-          />
-        )}
-
-        {step === 'warmup' && (
-          <View style={{ gap: t.spacing.md }}>
-            <AppText variant="title" accessibilityRole="header">
-              {tr('wkWarmup')}
-            </AppText>
-            {warmupSteps.map((s, i) => (
-              <Card key={s.id}>
-                <AppText variant="heading">
-                  {i + 1}. {tr(stepTitleKey(s.id, mode))} · {s.seconds}s
-                </AppText>
-                <AppText color="textMuted">{tr(stepSummaryKey(s.id, mode))}</AppText>
-              </Card>
-            ))}
-            <AppText variant="caption" color="textMuted">
-              {tr('wkWarmupNote')}
-            </AppText>
-            <Button label={tr('wkContinue')} onPress={() => goTo('proof')} />
+    <Screen
+      scroll
+      header={
+        <ScreenHeader
+          back="close"
+          eyebrow={tr('beforeAfter')}
+          title={mode === 'quick' ? tr('wkTitleQuick') : tr('wkTitleFull')}
+        />
+      }
+      footer={
+        step === 'warmup' ? <Button label={tr('wkContinue')} icon="mic" onPress={() => goTo('proof')} /> : undefined
+      }
+    >
+      <Card tone="scene" style={styles.stepper}>
+        {stages.map((label, i) => (
+          <View
+            key={label}
+            accessible
+            style={[styles.stage, { opacity: i === stageIndex ? 1 : 0.75 }]}
+            accessibilityLabel={`${tr('stepOf', { i: i + 1, n: stages.length })}: ${label}`}
+          >
+            <NumberDot n={i < stageIndex ? '✓' : i + 1} tone={i === stageIndex ? 'highlight' : 'surface'} size={28} />
+            <AppText variant={i === stageIndex ? 'bodyStrong' : 'caption'}>{label}</AppText>
           </View>
-        )}
+        ))}
+      </Card>
 
-        {step === 'proof' && (
-          <TakeRecorder
-            title={tr('wkProofTitle')}
-            instructions={tr('wkProofBody')}
-            sentence={sentence}
-            saveLabel={tr('wkProofSave')}
-            onSave={async (take) => {
-              const id = useWorkoutStore.getState().sessionId;
-              if (id === null) throw new Error(tr('wkSessionMissing'));
-              await saveTake(db, id, 'proof', take);
-              await finishSession(db, id, 'completed');
-              setGuardExit(false);
-              disableExitGuard();
-              router.replace({ pathname: '/results/[sessionId]', params: { sessionId: String(id) } });
-            }}
-          />
-        )}
-      </Screen>
-    </>
+      {step === 'baseline' && (
+        <TakeRecorder
+          title={tr('wkBaselineTitle')}
+          instructions={tr('wkBaselineBody')}
+          sentence={sentence}
+          saveLabel={tr('wkBaselineSave')}
+          onSave={async (take) => {
+            // Reuse the session if a previous save attempt created it.
+            let id = useWorkoutStore.getState().sessionId;
+            if (id === null) {
+              id = (await createSession(db, mode)).id;
+              setSession(id);
+            }
+            await saveTake(db, id, 'baseline', take);
+            goTo('warmup');
+          }}
+        />
+      )}
+
+      {step === 'warmup' && (
+        <View style={{ gap: t.spacing.md }}>
+          <AppText variant="title" accessibilityRole="header">
+            {tr('wkWarmup')}
+          </AppText>
+          <Card>
+            {warmupSteps.map((s, i) => (
+              <ListRow
+                key={s.id}
+                leading={<NumberDot n={i + 1} tone={i === 0 ? 'highlight' : 'surface'} />}
+                title={tr(stepTitleKey(s.id, mode))}
+                subtitle={tr(stepSummaryKey(s.id, mode))}
+                trailing={
+                  <AppText variant="caption" color="textMuted" style={styles.tabular}>
+                    {s.seconds}s
+                  </AppText>
+                }
+              />
+            ))}
+          </Card>
+          <AppText variant="caption" color="textMuted">
+            {tr('wkWarmupNote')}
+          </AppText>
+        </View>
+      )}
+
+      {step === 'proof' && (
+        <TakeRecorder
+          title={tr('wkProofTitle')}
+          instructions={tr('wkProofBody')}
+          sentence={sentence}
+          saveLabel={tr('wkProofSave')}
+          onSave={async (take) => {
+            const id = useWorkoutStore.getState().sessionId;
+            if (id === null) throw new Error(tr('wkSessionMissing'));
+            await saveTake(db, id, 'proof', take);
+            await finishSession(db, id, 'completed');
+            setGuardExit(false);
+            disableExitGuard();
+            router.replace({ pathname: '/results/[sessionId]', params: { sessionId: String(id) } });
+          }}
+        />
+      )}
+    </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  stepper: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center' },
+  tabular: { fontVariant: ['tabular-nums'] },
+  stage: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+});
 
 function stepTitleKey(id: ExerciseId, mode: WorkoutMode): UiKey {
   if (id === 'hum' && mode === 'quick') return 'wk_quiet_hum';

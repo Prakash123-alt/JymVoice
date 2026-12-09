@@ -7,7 +7,6 @@ import { View } from 'react-native';
 
 import { AppText, Button, Screen } from '@/components/ui';
 import { migrate } from '@/db/migrations';
-import { useT } from '@/i18n/useT';
 import { configureNotificationHandler } from '@/services/reminders';
 import { useSettingsStore } from '@/state/settingsStore';
 import { useTheme } from '@/theme/useTheme';
@@ -38,7 +37,6 @@ function Bootstrap({ children }: { children: ReactNode }) {
 
 export default function RootLayout() {
   const t = useTheme();
-  const { t: tr } = useT();
   return (
     <SQLiteProvider
       databaseName={DATABASE_NAME}
@@ -50,22 +48,11 @@ export default function RootLayout() {
       <Bootstrap>
         <Stack
           screenOptions={{
-            headerStyle: { backgroundColor: t.colors.background },
-            headerTintColor: t.colors.text,
-            headerShadowVisible: false,
+            headerShown: false,
             contentStyle: { backgroundColor: t.colors.background },
           }}
         >
-          <Stack.Screen name="index" options={{ title: tr('appName') }} />
-          <Stack.Screen name="onboarding" options={{ headerShown: false }} />
-          <Stack.Screen
-            name="workout"
-            options={{ title: 'Warm-up', presentation: 'fullScreenModal', gestureEnabled: false }}
-          />
-          <Stack.Screen name="results/[sessionId]" options={{ title: tr('resultsTitle') }} />
-          <Stack.Screen name="talk" options={{ title: tr('talkTitle') }} />
-          <Stack.Screen name="progress" options={{ title: tr('progress') }} />
-          <Stack.Screen name="settings" options={{ title: tr('settings') }} />
+          <Stack.Screen name="workout" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
           <Stack.Screen name="coach/session" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
           <Stack.Screen name="coach/stop" options={{ gestureEnabled: false }} />
           <Stack.Screen name="coach/done" options={{ gestureEnabled: false }} />

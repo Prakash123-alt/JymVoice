@@ -7,7 +7,7 @@ import { useT } from '@/i18n/useT';
 import { useTheme } from '@/theme/useTheme';
 
 import { LevelBar } from './LevelBar';
-import { AppText, Button, Card } from './ui';
+import { AppText, Badge, Button, Card, IconCircle, Row } from './ui';
 
 export type Suggestion = 'yes' | 'mostly' | 'no' | null;
 
@@ -36,27 +36,43 @@ export function VoiceMeter({
   }, [summary, suggestion, onResult]);
 
   return (
-    <Card>
-      <AppText variant="heading">{t('measureTitle')}</AppText>
+    <Card padding="lg">
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Row gap="sm" style={{ flex: 1 }}>
+          <IconCircle name="mic" tone={state.kind === 'listening' ? 'recording' : 'alt'} />
+          <AppText variant="bodyStrong" style={{ flex: 1 }}>
+            {t('measureTitle')}
+          </AppText>
+        </Row>
+        {state.kind === 'listening' ? <Badge label={t('micLive')} tone="recording" pulse /> : null}
+      </Row>
       <AppText variant="caption" color="textMuted">
         {t('measureHint')}
       </AppText>
 
       {state.kind === 'listening' ? (
-        <View style={{ gap: theme.spacing.sm }}>
+        <View style={{ gap: theme.spacing.sm, alignItems: 'center' }}>
           <LevelBar levelDb={state.levelDb} />
-          <AppText accessibilityLiveRegion="polite">
+          <AppText variant="bodyStrong" accessibilityLiveRegion="polite">
             {state.hz ? t('listeningNote', { note: noteName(state.hz) }) : ' '}
           </AppText>
-          <Button label={t('measureStop')} variant="secondary" onPress={stop} />
+          <Button label={t('measureStop')} icon="stop" variant="secondary" large style={{ alignSelf: 'stretch' }} onPress={stop} />
         </View>
       ) : null}
 
-      {state.kind === 'denied' ? <AppText color="danger">{t('micDenied')}</AppText> : null}
-      {state.kind === 'error' ? <AppText color="danger">{state.message}</AppText> : null}
+      {state.kind === 'denied' ? (
+        <AppText color="danger" accessibilityRole="alert">
+          {t('micDenied')}
+        </AppText>
+      ) : null}
+      {state.kind === 'error' ? (
+        <AppText color="danger" accessibilityRole="alert">
+          {state.message}
+        </AppText>
+      ) : null}
 
       {summary ? (
-        <View style={{ gap: theme.spacing.xs }}>
+        <Card tone="alt" style={{ gap: theme.spacing.xs }}>
           {summary.soundSeconds < 1 ? (
             <AppText>{t('tooQuiet')}</AppText>
           ) : (
@@ -77,16 +93,21 @@ export function VoiceMeter({
                   })}
                 </AppText>
               ) : null}
-              {suggestion ? <AppText variant="heading">{t('suggested', { a: t(suggestion) })}</AppText> : null}
+              {suggestion ? <AppText variant="bodyStrong">{t('suggested', { a: t(suggestion) })}</AppText> : null}
             </>
           )}
-        </View>
+          <AppText variant="caption" color="textMuted">
+            {t('practiceFeedback')}
+          </AppText>
+        </Card>
       ) : null}
 
       {state.kind !== 'listening' ? (
         <Button
           label={summary ? t('measureAgain') : t('measureStart')}
+          icon="mic"
           variant="secondary"
+          large
           onPress={() => {
             reset();
             onStart?.();

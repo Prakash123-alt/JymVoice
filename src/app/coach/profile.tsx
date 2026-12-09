@@ -1,6 +1,7 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
+import { View } from 'react-native';
 
 import { SA_NOTES } from '@/audio-metrics/drone';
 import {
@@ -12,16 +13,29 @@ import {
   type CoachProfile,
 } from '@/coach/types';
 import { CheckRow, ChoiceChips, Field, MultiChips, TextField } from '@/components/form';
-import { AppText, Button, Screen } from '@/components/ui';
+import {
+  AppText,
+  Badge,
+  Button,
+  Card,
+  Eyebrow,
+  IconCircle,
+  Row,
+  Screen,
+  ScreenHeader,
+  type IconName,
+} from '@/components/ui';
 import { LANGUAGE_NAMES, LANGUAGES } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { useSettingsStore } from '@/state/settingsStore';
+import { useTheme } from '@/theme/useTheme';
 
 /** Coach profile: goal, level, range, language, time, equipment, health notes. */
 export default function CoachProfileScreen() {
   const { next } = useLocalSearchParams<{ next?: string }>();
   const db = useSQLiteContext();
   const { t, lang } = useT();
+  const theme = useTheme();
   const saved = useSettingsStore((s) => s.profile);
   const saveProfile = useSettingsStore((s) => s.saveProfile);
   const [saving, setSaving] = useState(false);
@@ -55,12 +69,32 @@ export default function CoachProfileScreen() {
     }
   };
 
-  return (
-    <>
-      <Stack.Screen options={{ title: t('profileTitle') }} />
-      <Screen scroll edges={['bottom']}>
-        <AppText color="textMuted">{t('profileIntro')}</AppText>
+  const equipmentIcon: Record<(typeof EQUIPMENT)[number], IconName> = {
+    straw: 'air',
+    glass_of_water: 'water-drop',
+    mirror: 'face',
+  };
+  const toggleEquipment = (e: (typeof EQUIPMENT)[number], on: boolean) =>
+    update('equipment', on ? [...p.equipment, e] : p.equipment.filter((x) => x !== e));
 
+  return (
+    <Screen
+      scroll
+      keyboard
+      header={<ScreenHeader eyebrow={t('personalise')} title={t('profileTitle')} />}
+      footer={
+        <Button
+          label={next === 'check-in' ? t('saveAndCheckIn') : t('save')}
+          icon="check"
+          loading={saving}
+          onPress={() => void onSave()}
+        />
+      }
+    >
+      <AppText color="textMuted">{t('profileIntro')}</AppText>
+
+      <Card padding="lg" style={{ gap: theme.spacing.md }}>
+        <Eyebrow>{t('aboutYou')}</Eyebrow>
         <Field label={t('name')}>
           <TextField value={p.name} onChangeText={(v) => update('name', v)} autoComplete="given-name" maxLength={40} />
         </Field>
@@ -97,9 +131,37 @@ export default function CoachProfileScreen() {
             maxLength={40}
           />
         </Field>
+      </Card>
 
+      <Card tone="scene" padding="lg" style={{ gap: theme.spacing.md }}>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Row gap="sm" style={{ flex: 1 }}>
+            <IconCircle name="music-note" />
+            <View style={{ flex: 1 }}>
+              <AppText variant="bodyStrong">{t('saNote')}</AppText>
+              <AppText variant="caption" color="textMuted">
+                {t('saNoteHint')}
+              </AppText>
+            </View>
+          </Row>
+          {p.useSaDrone ? <Badge label={p.saNote ?? 'C#'} /> : null}
+        </Row>
+        <CheckRow label={t('saDrone')} value={p.useSaDrone} onChange={(v) => update('useSaDrone', v)} />
+        {p.useSaDrone ? (
+          <ChoiceChips
+            options={SA_NOTES.map((n) => ({ value: n, label: n }))}
+            value={p.saNote ?? 'C#'}
+            onChange={(v) => update('saNote', v)}
+            accessibilityLabel={t('saNote')}
+          />
+        ) : null}
+      </Card>
+
+      <Card padding="lg" style={{ gap: theme.spacing.md }}>
+        <Eyebrow>{t('coachSetup')}</Eyebrow>
         <Field label={t('sessionLength')}>
           <ChoiceChips
+            grid
             options={SESSION_MINUTES.map((m) => ({ value: m as number, label: t('minutesShort', { n: m }) }))}
             value={p.minutes}
             onChange={(v) => update('minutes', v)}
@@ -107,53 +169,51 @@ export default function CoachProfileScreen() {
         </Field>
 
         <Field label={t('equipment')} hint={t('equipmentHint')}>
-          <MultiChips
-            options={EQUIPMENT.map((e) => ({ value: e, label: t(`eq_${e}` as const) }))}
-            values={p.equipment}
-            onChange={(v) => update('equipment', v)}
-          />
-        </Field>
-
-        <Field label={t('health')} hint={t('healthHint')}>
-          <MultiChips
-            options={HEALTH_FLAGS.map((h) => ({ value: h, label: t(`hf_${h}` as const) }))}
-            values={p.healthFlags}
-            onChange={(v) => update('healthFlags', v)}
-          />
-          <TextField
-            value={p.healthNotes}
-            onChangeText={(v) => update('healthNotes', v)}
-            placeholder={t('healthNotes')}
-            multiline
-            maxLength={300}
-          />
+          {EQUIPMENT.map((e) => (
+            <CheckRow
+              key={e}
+              icon={equipmentIcon[e]}
+              iconTone={p.equipment.includes(e) ? 'highlight' : 'surface'}
+              label={t(`eq_${e}` as const)}
+              value={p.equipment.includes(e)}
+              onChange={(on) => toggleEquipment(e, on)}
+            />
+          ))}
         </Field>
 
         <Field label={t('transferLine')} hint={t('transferLineHint')}>
           <TextField value={p.transferLine} onChangeText={(v) => update('transferLine', v)} maxLength={140} />
         </Field>
+      </Card>
 
-        <CheckRow label={t('saDrone')} value={p.useSaDrone} onChange={(v) => update('useSaDrone', v)} />
-        {p.useSaDrone ? (
-          <Field label={t('saNote')} hint={t('saNoteHint')}>
-            <ChoiceChips
-              options={SA_NOTES.map((n) => ({ value: n, label: n }))}
-              value={p.saNote ?? 'C#'}
-              onChange={(v) => update('saNote', v)}
-            />
-          </Field>
-        ) : null}
-
+      <Card padding="lg" style={{ gap: theme.spacing.md }}>
+        <Row gap="sm">
+          <IconCircle name="favorite-border" tone="alt" />
+          <AppText variant="bodyStrong" style={{ flex: 1 }}>
+            {t('health')}
+          </AppText>
+        </Row>
         <AppText variant="caption" color="textMuted">
-          {t('disclaimer')}
+          {t('healthHint')}
         </AppText>
-
-        <Button
-          label={next === 'check-in' ? t('saveAndCheckIn') : t('save')}
-          loading={saving}
-          onPress={() => void onSave()}
+        <MultiChips
+          options={HEALTH_FLAGS.map((h) => ({ value: h, label: t(`hf_${h}` as const) }))}
+          values={p.healthFlags}
+          onChange={(v) => update('healthFlags', v)}
         />
-      </Screen>
-    </>
+        <TextField
+          value={p.healthNotes}
+          onChangeText={(v) => update('healthNotes', v)}
+          placeholder={t('healthNotes')}
+          accessibilityLabel={t('healthNotes')}
+          multiline
+          maxLength={300}
+        />
+      </Card>
+
+      <AppText variant="caption" color="textMuted" center>
+        {t('disclaimer')}
+      </AppText>
+    </Screen>
   );
 }

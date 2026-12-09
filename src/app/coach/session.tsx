@@ -1,8 +1,8 @@
-import { router, Stack, useLocalSearchParams, usePreventRemove } from 'expo-router';
+import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import * as Speech from 'expo-speech';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import type { TakeSummary } from '@/audio-metrics';
 import { withoutBreathAfter } from '@/coach/engine';
@@ -11,9 +11,22 @@ import { MSG } from '@/coach/messages';
 import type { FeedbackAnswer, SessionPlan } from '@/coach/types';
 import { CountdownTimer } from '@/components/CountdownTimer';
 import { DronePlayer, type DroneHandle } from '@/components/DronePlayer';
-import { CheckRow } from '@/components/form';
+import { IntensityBadge } from '@/components/IntensityBadge';
 import { VoiceMeter, type Suggestion } from '@/components/VoiceMeter';
-import { AppText, Button, Card, Screen } from '@/components/ui';
+import {
+  AppText,
+  Button,
+  Card,
+  Eyebrow,
+  Icon,
+  IconButton,
+  IconCircle,
+  LoadingScreen,
+  Row,
+  Screen,
+  ScreenHeader,
+  StepDots,
+} from '@/components/ui';
 import {
   finishCoachSession,
   getCoachSession,
@@ -97,13 +110,7 @@ export default function SessionScreen() {
     ]);
   });
 
-  if (!plan) {
-    return (
-      <Screen>
-        <ActivityIndicator />
-      </Screen>
-    );
-  }
+  if (!plan) return <LoadingScreen />;
 
   const flat = plan.blocks.flatMap((b) => b.exercises.map((e) => ({ block: b.block, e })));
   const current = flat[index];
@@ -173,136 +180,197 @@ export default function SessionScreen() {
   const measureKind = EXERCISES[e.id].measure;
   const showDrone = !!profile?.useSaDrone && (block === 'resonance' || block === 'range' || block === 'cool_down');
 
-  return (
-    <>
-      <Stack.Screen
-        options={{
-          title: t(`block_${block}` as const),
-          headerLeft: () => <Button label={t('close')} variant="ghost" onPress={() => router.back()} />,
-        }}
-      />
-      <Screen scroll edges={['bottom']}>
-        <AppText variant="caption" color="textMuted">
-          {t('exerciseOf', { i: index + 1, n: flat.length })}
-        </AppText>
-        <CheckRow label={t('readAloud')} value={readAloud} onChange={(v) => void setReadAloud(db, v)} />
-        {readAloud ? (
-          <Button label={t('speakAgain')} variant="ghost" onPress={() => setSpeakNonce((n) => n + 1)} />
-        ) : null}
+  const safetyRow = (
+    <Row gap="sm">
+      <Button label={t('stopPain')} icon="pan-tool" variant="danger" style={styles.flex} onPress={stopForPain} />
+      {phase !== 'dizzy' ? (
+        <Button label={t('feelDizzy')} variant="outline" style={styles.flex} onPress={() => void onDizzy()} />
+      ) : null}
+    </Row>
+  );
 
-        {phase === 'dizzy' ? (
-          <Card>
-            <AppText variant="title" accessibilityRole="header">
-              {t('dizzyTitle')}
-            </AppText>
-            <AppText>{pick(MSG.stopDizzyLive, lang)}</AppText>
-            <Button label={t('steadyContinue')} onPress={continueAfterDizzy} />
-          </Card>
-        ) : (
-          <>
-            <AppText variant="title" accessibilityRole="header">
-              {e.name}
-            </AppText>
-            <Card>
-              <AppText variant="caption" color="textMuted">
-                {t('why')}
-              </AppText>
-              <AppText>{e.why}</AppText>
-              {e.equipment[0] !== 'none' ? (
-                <AppText color="textMuted">
-                  {t('needs', { items: e.equipment.map((x) => t(`eq_${x}` as const)).join(', ') })}
-                </AppText>
-              ) : null}
-            </Card>
-
-            {phase === 'exercise' ? (
-              <>
-                <Card>
-                  <AppText variant="caption" color="textMuted">
-                    {t('stepOf', { i: step + 1, n: e.steps.length })}
-                  </AppText>
-                  <AppText variant="heading" accessibilityLiveRegion="polite">
-                    {e.steps[step]}
-                  </AppText>
-                  <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
-                    <Button
-                      label={t('prevStep')}
-                      variant="ghost"
-                      disabled={step === 0}
-                      onPress={() => setStep(step - 1)}
-                    />
-                    {step < lastStep ? (
-                      <Button label={t('nextStep')} style={{ flex: 1 }} onPress={() => setStep(step + 1)} />
-                    ) : null}
-                  </View>
-                </Card>
-
-                <Card>
-                  <AppText variant="caption" color="textMuted">
-                    {t('feelThis')}
-                  </AppText>
-                  <AppText>{e.sensory_cue}</AppText>
-                </Card>
-
-                <Card>
-                  <AppText variant="caption" color="textMuted">
-                    {t('watchOut')}
-                  </AppText>
-                  {e.watch_out_for.map((w) => (
-                    <AppText key={w}>• {w}</AppText>
-                  ))}
-                </Card>
-
-                <CountdownTimer key={`${id}-${index}`} seconds={e.duration_seconds} />
-
-                {showDrone ? <DronePlayer ref={drone} sa={profile?.saNote ?? 'C#'} /> : null}
-
-                {measureKind ? (
-                  <VoiceMeter
-                    key={`meter-${id}-${index}`}
-                    kind={measureKind}
-                    onStart={() => drone.current?.pause()}
-                    onResult={onMeasured}
-                  />
-                ) : null}
-
-                <Button
-                  label={t('doneNext')}
-                  variant={step < lastStep ? 'secondary' : 'primary'}
-                  onPress={() => setPhase('feedback')}
-                />
-              </>
-            ) : (
-              <Card>
-                <AppText variant="caption" color="textMuted">
-                  {t('quickQuestion')}
-                </AppText>
-                <AppText variant="heading">{e.feedback_question}</AppText>
-                {measured?.suggestion ? (
-                  <AppText color="textMuted">{t('suggested', { a: t(measured.suggestion) })}</AppText>
-                ) : null}
-                <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
-                  {(['yes', 'mostly', 'no'] as const).map((a) => (
-                    <Button
-                      key={a}
-                      label={t(a)}
-                      variant={(measured?.suggestion ?? 'yes') === a ? 'primary' : 'secondary'}
-                      style={{ flex: 1 }}
-                      disabled={saving}
-                      onPress={() => void answer(a)}
-                    />
-                  ))}
-                </View>
-              </Card>
-            )}
-          </>
-        )}
-
-        <View style={{ gap: theme.spacing.sm, marginTop: theme.spacing.lg }}>
-          <Button label={t('stopPain')} variant="danger" onPress={stopForPain} />
-          {phase !== 'dizzy' ? <Button label={t('feelDizzy')} variant="secondary" onPress={() => void onDizzy()} /> : null}
+  const header = (
+    <ScreenHeader
+      title={e.name}
+      back="close"
+      backLabel={t('endSession')}
+      center={
+        <View style={[styles.flex, styles.centerItems, { gap: theme.spacing.xs }]}>
+          <Eyebrow color="secondary" center>
+            {`${t(`block_${block}` as const)} · ${t('exerciseOf', { i: index + 1, n: flat.length })}`}
+          </Eyebrow>
+          <StepDots index={index} count={flat.length} label={t('exerciseOf', { i: index + 1, n: flat.length })} />
         </View>
+      }
+    />
+  );
+
+  if (phase === 'dizzy') {
+    return (
+      <Screen
+        scroll
+        header={header}
+        footer={<Button label={t('steadyContinue')} icon="arrow-forward" large onPress={continueAfterDizzy} />}
+      >
+        <Card tone="scene" padding="lg">
+          <IconCircle name="self-improvement" />
+          <AppText variant="title" accessibilityRole="header">
+            {t('dizzyTitle')}
+          </AppText>
+          <AppText>{pick(MSG.stopDizzyLive, lang)}</AppText>
+        </Card>
+        {safetyRow}
       </Screen>
-    </>
+    );
+  }
+
+  return (
+    <Screen
+      scroll
+      header={header}
+      footer={
+        phase === 'exercise' ? (
+          <>
+            <Button
+              label={t('doneNext')}
+              icon="arrow-forward"
+              large
+              variant={step < lastStep ? 'secondary' : 'primary'}
+              onPress={() => setPhase('feedback')}
+            />
+            {safetyRow}
+          </>
+        ) : (
+          safetyRow
+        )
+      }
+    >
+      <View style={[styles.centerItems, { gap: theme.spacing.xs }]}>
+        <AppText variant="title" center accessibilityRole="header">
+          {e.name}
+        </AppText>
+        <AppText color="textMuted" center>
+          {e.why}
+        </AppText>
+      </View>
+
+      {phase === 'exercise' ? (
+        <>
+          <Card padding="lg">
+            <Row style={styles.between}>
+              <Eyebrow>{t('stepOf', { i: step + 1, n: e.steps.length })}</Eyebrow>
+              <IntensityBadge intensity={plan.intensity} />
+            </Row>
+            <AppText variant="heading" accessibilityLiveRegion="polite" style={styles.instruction}>
+              {e.steps[step]}
+            </AppText>
+            {e.steps.length > 1 ? (
+              <Row gap="sm">
+                <Button
+                  label={t('prevStep')}
+                  icon="chevron-left"
+                  variant="outline"
+                  large
+                  disabled={step === 0}
+                  onPress={() => setStep(step - 1)}
+                />
+                {step < lastStep ? (
+                  <Button label={t('nextStep')} icon="chevron-right" variant="highlight" large style={styles.flex} onPress={() => setStep(step + 1)} />
+                ) : null}
+              </Row>
+            ) : null}
+          </Card>
+
+          <Card padding="lg">
+            <CountdownTimer key={`${id}-${index}`} seconds={e.duration_seconds} />
+          </Card>
+
+          <View style={{ gap: theme.spacing.sm }} accessibilityLabel={t('sessionControls')}>
+            <Row gap="sm">
+              <Button
+                label={t('readAloud')}
+                icon={readAloud ? 'volume-up' : 'volume-off'}
+                variant={readAloud ? 'highlight' : 'secondary'}
+                selected={readAloud}
+                style={styles.flex}
+                onPress={() => void setReadAloud(db, !readAloud)}
+              />
+              {readAloud ? (
+                <IconButton icon="replay" label={t('speakAgain')} onPress={() => setSpeakNonce((n) => n + 1)} />
+              ) : null}
+            </Row>
+            {showDrone ? <DronePlayer ref={drone} sa={profile?.saNote ?? 'C#'} /> : null}
+          </View>
+
+          {measureKind ? (
+            <VoiceMeter
+              key={`meter-${id}-${index}`}
+              kind={measureKind}
+              onStart={() => drone.current?.pause()}
+              onResult={onMeasured}
+            />
+          ) : null}
+
+          <Card>
+            <AppText>
+              <AppText variant="bodyStrong" color="secondary">
+                {t('feelThis')}:{' '}
+              </AppText>
+              {e.sensory_cue}
+            </AppText>
+            <Eyebrow>{t('watchOut')}</Eyebrow>
+            {e.watch_out_for.map((w) => (
+              <Row key={w} gap="sm" style={styles.top}>
+                <Icon name="warning-amber" size={18} color="warning" />
+                <AppText variant="caption" style={styles.flex}>
+                  {w}
+                </AppText>
+              </Row>
+            ))}
+            {e.equipment[0] !== 'none' ? (
+              <AppText variant="caption" color="textMuted">
+                {t('needs', { items: e.equipment.map((x) => t(`eq_${x}` as const)).join(', ') })}
+              </AppText>
+            ) : null}
+          </Card>
+        </>
+      ) : (
+        <Card padding="lg">
+          <Eyebrow center>{t('quickQuestion')}</Eyebrow>
+          <AppText variant="heading" center>
+            {e.feedback_question}
+          </AppText>
+          {measured?.suggestion ? (
+            <AppText color="textMuted" center>
+              {t('suggested', { a: t(measured.suggestion) })}
+            </AppText>
+          ) : null}
+          <Row gap="sm">
+            {(['yes', 'mostly', 'no'] as const).map((a) => {
+              const suggested = (measured?.suggestion ?? 'yes') === a;
+              return (
+                <Button
+                  key={a}
+                  label={t(a)}
+                  large
+                  variant={suggested ? 'primary' : 'outline'}
+                  style={styles.flex}
+                  disabled={saving}
+                  onPress={() => void answer(a)}
+                />
+              );
+            })}
+          </Row>
+        </Card>
+      )}
+    </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  top: { alignItems: 'flex-start' },
+  between: { justifyContent: 'space-between' },
+  centerItems: { alignItems: 'center' },
+  instruction: { fontSize: 22, lineHeight: 30 },
+});

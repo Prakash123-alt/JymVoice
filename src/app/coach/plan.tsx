@@ -1,21 +1,32 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Share, View } from 'react-native';
+import { Share } from 'react-native';
 
-import { INTENSITY_LABEL } from '@/coach/messages';
 import type { PlanEquipment, SessionPlan } from '@/coach/types';
-import { AppText, Button, Card, Screen } from '@/components/ui';
+import { IntensityBadge } from '@/components/IntensityBadge';
+import {
+  AppText,
+  Button,
+  Card,
+  Icon,
+  ListRow,
+  LoadingScreen,
+  NumberDot,
+  Row,
+  Screen,
+  ScreenHeader,
+} from '@/components/ui';
 import { getCoachSession } from '@/db/coachRepository';
-import { pick } from '@/i18n';
 import { useT } from '@/i18n/useT';
+import { formatClock } from '@/lib/dates';
 import { useTheme } from '@/theme/useTheme';
 
 /** Today's plan, block by block, before the live session starts. */
 export default function PlanScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useSQLiteContext();
-  const { t, lang } = useT();
+  const { t } = useT();
   const theme = useTheme();
   const [plan, setPlan] = useState<SessionPlan | null>(null);
 
@@ -23,65 +34,86 @@ export default function PlanScreen() {
     void getCoachSession(db, id).then((s) => setPlan(s?.plan ?? null));
   }, [db, id]);
 
-  if (!plan) {
-    return (
-      <Screen>
-        <ActivityIndicator />
-      </Screen>
-    );
-  }
+  if (!plan) return <LoadingScreen />;
 
-  const exercises = plan.blocks.flatMap((b) => b.exercises);
-  const equipment = [...new Set(exercises.flatMap((e) => e.equipment))].filter(
+  const exercises = plan.blocks.flatMap((b) => b.exercises.map((e) => ({ block: b.block, e })));
+  const equipment = [...new Set(exercises.flatMap(({ e }) => e.equipment))].filter(
     (e): e is Exclude<PlanEquipment, 'none'> => e !== 'none',
   );
+  const totalSeconds = exercises.reduce((sum, { e }) => sum + e.duration_seconds, 0);
 
   return (
-    <>
-      <Stack.Screen options={{ title: t('planTitle') }} />
-      <Screen scroll edges={['bottom']}>
-        <Card>
+    <Screen
+      scroll
+      header={<ScreenHeader eyebrow={t('stepOf', { i: 2, n: 2 })} title={t('planTitle')} />}
+      footer={
+        <>
+          <Button
+            label={t('startSession')}
+            icon="play-arrow"
+            onPress={() => router.replace({ pathname: '/coach/session', params: { id } })}
+          />
+          <Button
+            label={t('sharePlan')}
+            variant="ghost"
+            icon="share"
+            onPress={() => void Share.share({ message: JSON.stringify(plan, null, 2) })}
+          />
+        </>
+      }
+    >
+      <Card tone="scene" padding="lg">
+        <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+          <IntensityBadge intensity={plan.intensity} suffix={t('minutesShort', { n: plan.total_minutes })} />
           <AppText variant="caption" color="textMuted">
-            {t('intensity')}
+            {t('exercisesCount', { n: exercises.length })}
           </AppText>
-          <AppText variant="title">{pick(INTENSITY_LABEL[plan.intensity], lang)}</AppText>
-          <AppText color="textMuted">
-            {t('minutesShort', { n: plan.total_minutes })} · {t('exercisesCount', { n: exercises.length })}
-          </AppText>
-          <AppText>{plan.check_in_summary}</AppText>
-          {equipment.length > 0 ? (
-            <AppText color="textMuted">{t('needs', { items: equipment.map((e) => t(`eq_${e}` as const)).join(', ') })}</AppText>
-          ) : null}
-        </Card>
-
-        {plan.blocks.map((b) => (
-          <View key={b.block} style={{ gap: theme.spacing.sm }}>
-            <AppText variant="caption" color="textMuted">
-              {t(`block_${b.block}` as const).toUpperCase()}
+        </Row>
+        <AppText variant="title" accessibilityRole="header">
+          {plan.blocks.map((b) => t(`block_${b.block}` as const)).join(' → ')}
+        </AppText>
+        <AppText color="textMuted">{plan.check_in_summary}</AppText>
+        {equipment.length > 0 ? (
+          <Row gap="xs">
+            <Icon name="inventory-2" size={18} color="textMuted" />
+            <AppText variant="caption" color="textMuted" style={{ flex: 1 }}>
+              {t('needs', { items: equipment.map((e) => t(`eq_${e}` as const)).join(', ') })}
             </AppText>
-            {b.exercises.map((e) => (
-              <Card key={e.id}>
-                <AppText variant="heading">
-                  {e.name} · {t('minutesShort', { n: Math.round((e.duration_seconds / 60) * 10) / 10 })}
-                </AppText>
-                <AppText color="textMuted">{e.why}</AppText>
-              </Card>
-            ))}
-          </View>
+          </Row>
+        ) : null}
+      </Card>
+
+      <Card padding="md">
+        <Row style={{ justifyContent: 'space-between', paddingHorizontal: theme.spacing.xs, paddingBottom: theme.spacing.xs }}>
+          <AppText variant="heading">{t('sessionSequence')}</AppText>
+          <AppText variant="caption" color="textMuted" style={{ fontVariant: ['tabular-nums'] }}>
+            {t('totalMin', { n: Math.round(totalSeconds / 60) })}
+          </AppText>
+        </Row>
+        {exercises.map(({ block, e }, i) => (
+          <ListRow
+            key={e.id}
+            leading={<NumberDot n={i + 1} tone={i === 0 ? 'highlight' : 'surface'} />}
+            title={e.name}
+            subtitle={`${t(`block_${block}` as const)} · ${e.why}`}
+            trailing={
+              <AppText variant="caption" color="textMuted" style={{ fontVariant: ['tabular-nums'] }}>
+                {formatClock(e.duration_seconds * 1000)}
+              </AppText>
+            }
+          />
         ))}
+      </Card>
 
-        <Card>
-          <AppText variant="heading">{t('safety')}</AppText>
-          <AppText color="textMuted">{plan.safety_note}</AppText>
-        </Card>
-
-        <Button label={t('startSession')} onPress={() => router.replace({ pathname: '/coach/session', params: { id } })} />
-        <Button
-          label={t('sharePlan')}
-          variant="ghost"
-          onPress={() => void Share.share({ message: JSON.stringify(plan, null, 2) })}
-        />
-      </Screen>
-    </>
+      <Card tone="alt">
+        <Row gap="sm">
+          <Icon name="health-and-safety" />
+          <AppText variant="bodyStrong">{t('safety')}</AppText>
+        </Row>
+        <AppText variant="caption" color="textMuted">
+          {plan.safety_note}
+        </AppText>
+      </Card>
+    </Screen>
   );
 }

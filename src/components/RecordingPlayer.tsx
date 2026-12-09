@@ -8,7 +8,7 @@ import { usePlaybackStore } from '@/state/playbackStore';
 import { MIN_TOUCH } from '@/theme/tokens';
 import { useTheme } from '@/theme/useTheme';
 
-import { AppText } from './ui';
+import { AppText, Icon } from './ui';
 
 type Props = {
   /** Unique within the screen; used so only one player runs at a time. */
@@ -68,18 +68,16 @@ export function RecordingPlayer({ id, uri, label, durationMs }: Props) {
         styles.row,
         {
           backgroundColor: t.colors.surfaceAlt,
-          borderRadius: t.radius.md,
+          borderRadius: t.radius.pill,
           opacity: !status.isLoaded ? 0.5 : pressed ? 0.85 : 1,
         },
       ]}
     >
       <View style={[styles.icon, { backgroundColor: t.colors.primary, borderRadius: t.radius.pill }]}>
-        <AppText variant="heading" color="onPrimary">
-          {status.playing ? '❚❚' : '▶'}
-        </AppText>
+        <Icon name={status.playing ? 'pause' : 'play-arrow'} size={24} color="onPrimary" />
       </View>
       <View style={styles.body}>
-        <AppText variant="heading">{label}</AppText>
+        <AppText variant="bodyStrong">{label}</AppText>
         <View style={[styles.track, { backgroundColor: t.colors.border }]}>
           <View style={[styles.fill, { width: `${progress * 100}%`, backgroundColor: t.colors.primary }]} />
         </View>
@@ -92,8 +90,8 @@ export function RecordingPlayer({ id, uri, label, durationMs }: Props) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', padding: 12, gap: 12, minHeight: MIN_TOUCH + 16 },
-  icon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, paddingLeft: 8, paddingRight: 20, gap: 12, minHeight: MIN_TOUCH + 16 },
+  icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, gap: 6 },
   track: { height: 4, borderRadius: 2, overflow: 'hidden' },
   fill: { height: '100%' },

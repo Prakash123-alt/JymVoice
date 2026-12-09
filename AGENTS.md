@@ -39,3 +39,9 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Project notes
+
+- Verify with `npm run check` (typecheck + lint + Jest). If a Jest worker runs out of memory on Windows, re-run with `npx jest --runInBand`.
+- To check the Android JS bundle without a device: `NODE_OPTIONS=--max-old-space-size=4096 npx expo export --platform android --max-workers 1 --output-dir <tmp>`.
+- UI kit lives in `src/components/ui.tsx` (Screen/ScreenHeader/Card tones/Button/Badge/ListRow…) and `form.tsx`; colours/typography in `src/theme/tokens.ts`. Icons: `@react-native-vector-icons/material-icons` (not `@expo/vector-icons`, which is deprecated). Native headers are hidden; each screen renders its own `ScreenHeader`.

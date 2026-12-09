@@ -6,7 +6,7 @@ import { recordingUri } from '@/audio/recordingStore';
 import type { SpeechAnalysis } from '@/audio-metrics/speech';
 import { RecordingPlayer } from '@/components/RecordingPlayer';
 import { ComparisonCard, TipsCard } from '@/components/SpeechResults';
-import { AppText, Button, Card, Screen } from '@/components/ui';
+import { AppText, Button, Card, Eyebrow, LoadingScreen, Screen, ScreenHeader } from '@/components/ui';
 import { getMetrics, getSession, listRecordingsForSession } from '@/db/repositories';
 import type { Recording, Session } from '@/db/types';
 import { useT } from '@/i18n/useT';
@@ -57,24 +57,30 @@ export default function Results() {
     };
   }, [db, sessionId]);
 
-  if (data === null) return <Screen edges={['bottom']}>{null}</Screen>;
+  const header = <ScreenHeader eyebrow={t('practiceFeedback')} title={t('beforeAfter')} />;
+  if (data === null) return <LoadingScreen />;
   if (data === 'missing') {
     return (
-      <Screen edges={['bottom']}>
-        <AppText>{t('noLongerExists')}</AppText>
-        <Button label={t('home')} onPress={() => router.dismissTo('/')} />
+      <Screen header={header} footer={<Button label={t('home')} icon="home" onPress={() => router.dismissTo('/')} />}>
+        <Card>
+          <AppText>{t('noLongerExists')}</AppText>
+        </Card>
       </Screen>
     );
   }
 
   return (
-    <Screen scroll edges={['bottom']}>
-      <AppText variant="title" accessibilityRole="header">
-        {t('beforeAfter')}
-      </AppText>
-      <AppText color="textMuted">{t('listenBoth')}</AppText>
+    <Screen scroll header={header} footer={<Button label={t('done')} icon="check" onPress={() => router.dismissTo('/')} />}>
+      <Card tone="highlight" padding="lg">
+        <Eyebrow>{t('resultsTitle')}</Eyebrow>
+        <AppText variant="heading">{t('listenBoth')}</AppText>
+        <AppText variant="caption" color="textMuted">
+          {t('practiceFeedback')}
+        </AppText>
+      </Card>
 
       <Card>
+        <Eyebrow>{t('before')}</Eyebrow>
         {data.baseline ? (
           <RecordingPlayer
             id="before"
@@ -85,6 +91,9 @@ export default function Results() {
         ) : (
           <AppText color="textMuted">{t('noBaseline')}</AppText>
         )}
+      </Card>
+      <Card tone="scene">
+        <Eyebrow>{t('after')}</Eyebrow>
         {data.proof ? (
           <RecordingPlayer
             id="after"
@@ -103,12 +112,12 @@ export default function Results() {
           <TipsCard analysis={data.after} />
         </>
       ) : (
-        <AppText variant="caption" color="textMuted">
-          {t('compareOldTake')}
-        </AppText>
+        <Card tone="alt">
+          <AppText variant="caption" color="textMuted">
+            {t('compareOldTake')}
+          </AppText>
+        </Card>
       )}
-
-      <Button label={t('done')} onPress={() => router.dismissTo('/')} />
     </Screen>
   );
 }
