@@ -8,12 +8,14 @@ import { View } from 'react-native';
 import { AppText, Button, Screen } from '@/components/ui';
 import { migrate } from '@/db/migrations';
 import { useT } from '@/i18n/useT';
+import { configureNotificationHandler } from '@/services/reminders';
 import { useSettingsStore } from '@/state/settingsStore';
 import { useTheme } from '@/theme/useTheme';
 
 const DATABASE_NAME = 'voicegym.db';
 
 void SplashScreen.preventAutoHideAsync();
+configureNotificationHandler();
 
 /** Loads persisted settings into Zustand before any screen renders. */
 function Bootstrap({ children }: { children: ReactNode }) {

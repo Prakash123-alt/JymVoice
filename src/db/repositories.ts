@@ -61,6 +61,7 @@ export const SETTING_KEYS = {
   analyticsEnabled: 'analytics_enabled', // "1" | "0", default off
   language: 'language', // "en" | "hi" | "te"
   coachProfile: 'coach_profile', // CoachProfile JSON
+  readAloud: 'read_aloud', // '1' or '0'
 } as const;
 export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS];
 

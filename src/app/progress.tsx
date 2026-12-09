@@ -4,17 +4,26 @@ import { useCallback, useState } from 'react';
 import { Pressable } from 'react-native';
 
 import { recordingUri } from '@/audio/recordingStore';
-import { computeProgress, SESSIONS_TO_LEVEL_UP, type ExerciseProgress } from '@/coach/engine';
+import { computeProgress, sessionsToLevelUp, type ExerciseProgress } from '@/coach/engine';
 import { EXERCISES } from '@/coach/library';
 import { INTENSITY_LABEL } from '@/coach/messages';
 import type { ExerciseId } from '@/coach/types';
+import { BarChart } from '@/components/BarChart';
 import { RecordingPlayer } from '@/components/RecordingPlayer';
 import { AppText, Card, Screen } from '@/components/ui';
-import { listCoachSessions, listFeedback, type CoachSession } from '@/db/coachRepository';
+import {
+  listCoachMinutes,
+  listCoachSessions,
+  listFeedback,
+  listMeasurements,
+  type CoachSession,
+} from '@/db/coachRepository';
 import { getFirstBaseline, listRecordings, listSessions } from '@/db/repositories';
 import type { Recording, Session } from '@/db/types';
 import { pick } from '@/i18n';
 import { useT } from '@/i18n/useT';
+import { toLocalDateKey } from '@/lib/dates';
+import { lastNDays, minutesByDay } from '@/lib/streaks';
 import { MIN_TOUCH } from '@/theme/tokens';
 
 type Loaded = {
@@ -23,6 +32,9 @@ type Loaded = {
   sessions: Session[];
   coach: CoachSession[];
   levels: [ExerciseId, ExerciseProgress][];
+  days: string[];
+  minutes: number[];
+  evenness: number[];
 };
 
 const dateLabel = (ms: number) =>
@@ -37,17 +49,22 @@ export default function Progress() {
     useCallback(() => {
       let active = true;
       void (async () => {
-        const [first, latestProofs, sessions, coach, feedback] = await Promise.all([
+        const [first, latestProofs, sessions, coach, feedback, coachMinutes, hiss] = await Promise.all([
           getFirstBaseline(db),
           listRecordings(db, 'proof', 1),
           listSessions(db, 60),
           listCoachSessions(db, 30),
           listFeedback(db),
+          listCoachMinutes(db),
+          listMeasurements(db, 'BR2', 14),
         ]);
+        const days = lastNDays(toLocalDateKey(new Date()), 14);
+        const minutes = minutesByDay(coachMinutes, days);
+        const evenness = hiss.map((m) => m.summary.evenness);
         const levels = [...computeProgress(feedback)].sort(([a], [b]) =>
           Object.keys(EXERCISES).indexOf(a) - Object.keys(EXERCISES).indexOf(b),
         );
-        if (active) setData({ first, latest: latestProofs[0] ?? null, sessions, coach, levels });
+        if (active) setData({ first, latest: latestProofs[0] ?? null, sessions, coach, levels, days, minutes, evenness });
       })();
       return () => {
         active = false;
@@ -59,8 +76,42 @@ export default function Progress() {
 
   const completed = data.sessions.filter((s) => s.status === 'completed');
 
+  const shortDate = (key: string) => key.slice(8, 10) + '/' + key.slice(5, 7);
+
   return (
     <Screen scroll edges={['bottom']}>
+      <Card>
+        <AppText variant="heading" accessibilityRole="header">
+          {t('last14')}
+        </AppText>
+        <BarChart
+          values={data.minutes}
+          startLabel={shortDate(data.days[0] ?? '')}
+          endLabel={shortDate(data.days[data.days.length - 1] ?? '')}
+          accessibilityLabel={`${t('last14')}: ${data.minutes.join(', ')}`}
+        />
+      </Card>
+
+      <Card>
+        <AppText variant="heading" accessibilityRole="header">
+          {t('evennessTrend')}
+        </AppText>
+        {data.evenness.length === 0 ? (
+          <AppText color="textMuted">{t('noMeasurements')}</AppText>
+        ) : (
+          <>
+            <BarChart
+              values={data.evenness}
+              max={100}
+              accessibilityLabel={`${t('evennessTrend')}: ${data.evenness.join(', ')}`}
+            />
+            <AppText color="textMuted">
+              {t('lastMeasured', { value: `${data.evenness[data.evenness.length - 1] ?? 0}/100` })}
+            </AppText>
+          </>
+        )}
+      </Card>
+
       <Card>
         <AppText variant="heading" accessibilityRole="header">
           {t('levelsTitle')}
@@ -69,7 +120,7 @@ export default function Progress() {
         {data.levels.map(([id, p]) => (
           <AppText key={id}>
             {pick(EXERCISES[id].name, lang)} · {t('levelN', { n: p.level + 1 })} ·{' '}
-            <AppText color="textMuted">{t('streakToNext', { s: p.easyStreak, total: SESSIONS_TO_LEVEL_UP })}</AppText>
+            <AppText color="textMuted">{t('streakToNext', { s: p.easyStreak, total: sessionsToLevelUp(id) })}</AppText>
           </AppText>
         ))}
       </Card>
@@ -91,46 +142,42 @@ export default function Progress() {
 
       <Card>
         <AppText variant="heading" accessibilityRole="header">
-          Day 1 vs latest
+          {t('day1VsLatest')}
         </AppText>
         {data.first ? (
           <RecordingPlayer
             id="day1"
             uri={recordingUri(data.first.fileName)}
-            label={`Day 1 · ${dateLabel(data.first.createdAt)}`}
+            label={t('day1Label', { date: dateLabel(data.first.createdAt) })}
             durationMs={data.first.durationMs}
           />
         ) : (
-          <AppText color="textMuted">Finish your first warm-up to see this.</AppText>
+          <AppText color="textMuted">{t('finishFirst')}</AppText>
         )}
         {data.latest && (
           <RecordingPlayer
             id="latest"
             uri={recordingUri(data.latest.fileName)}
-            label={`Latest · ${dateLabel(data.latest.createdAt)}`}
+            label={t('latestLabel', { date: dateLabel(data.latest.createdAt) })}
             durationMs={data.latest.durationMs}
           />
         )}
       </Card>
 
-      <AppText variant="caption" color="textMuted">
-        30-day metric trends arrive in Phase 5.
-      </AppText>
-
       <AppText variant="heading" accessibilityRole="header">
-        Completed sessions ({completed.length})
+        {t('completedRecordings', { n: completed.length })}
       </AppText>
       {completed.map((s) => (
         <Pressable
           key={s.id}
           accessibilityRole="button"
-          accessibilityLabel={`Open results from ${dateLabel(s.startedAt)}`}
+          accessibilityLabel={t('openResults', { date: dateLabel(s.startedAt) })}
           style={{ minHeight: MIN_TOUCH }}
           onPress={() => router.push({ pathname: '/results/[sessionId]', params: { sessionId: String(s.id) } })}
         >
           <Card>
             <AppText>
-              {dateLabel(s.startedAt)} · {s.mode === 'quick' ? 'Quick' : 'Daily'}
+              {dateLabel(s.startedAt)} · {s.mode === 'quick' ? t('modeQuick') : t('modeDaily')}
             </AppText>
           </Card>
         </Pressable>

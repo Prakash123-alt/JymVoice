@@ -9,6 +9,7 @@ import { listCompletedDates } from '@/db/repositories';
 import type { WorkoutMode } from '@/db/types';
 import { useT } from '@/i18n/useT';
 import { toLocalDateKey } from '@/lib/dates';
+import { bestStreak, currentStreak } from '@/lib/streaks';
 import { useSettingsStore } from '@/state/settingsStore';
 import { useTheme } from '@/theme/useTheme';
 
@@ -34,7 +35,10 @@ export default function Home() {
 
   if (!onboardingDone) return <Redirect href="/onboarding" />;
 
-  const doneToday = practisedDates[0] === toLocalDateKey(new Date());
+  const today = toLocalDateKey(new Date());
+  const doneToday = practisedDates[0] === today;
+  const streakNow = currentStreak(practisedDates, today);
+  const streakBest = bestStreak(practisedDates);
   const startRecording = (mode: WorkoutMode) => router.push({ pathname: '/workout', params: { mode } });
   const startCoach = () =>
     profile
@@ -79,6 +83,11 @@ export default function Home() {
         <AppText variant="metric" accessibilityLabel={`${t('daysPractised')}: ${practisedDates.length}`}>
           {practisedDates.length}
         </AppText>
+        {practisedDates.length > 0 ? (
+          <AppText>
+            🔥 {t('streak', { n: streakNow })} · <AppText color="textMuted">{t('bestStreak', { n: streakBest })}</AppText>
+          </AppText>
+        ) : null}
       </Card>
 
       <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>

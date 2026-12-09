@@ -1,3 +1,4 @@
+import type { SaNote } from '@/audio-metrics/drone';
 import type { Lang } from '@/i18n';
 
 export type Goal = 'singing' | 'speaking' | 'acting' | 'voice_health' | 'general';
@@ -26,6 +27,8 @@ export type CoachProfile = {
   healthNotes: string;
   /** Anchor pitch work to Sa with a tanpura/shruti drone (Indian classical / light music). */
   useSaDrone: boolean;
+  /** The user's Sa for the tanpura drone (C3 … B3). Older profiles may not have it. */
+  saNote?: SaNote;
   /** Song phrase or spoken line used in the transfer step. Empty = a default line. */
   transferLine: string;
 };

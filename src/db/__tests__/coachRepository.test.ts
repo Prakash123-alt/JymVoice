@@ -11,6 +11,7 @@ import {
   listCoachHistory,
   listFeedback,
   listFeedbackForSession,
+  listMeasurements,
   saveFeedback,
 } from '../coachRepository';
 import { migrate } from '../migrations';
@@ -84,4 +85,24 @@ it('delete-all removes coach data too', async () => {
   await deleteAllRows(db);
   expect(await listCoachHistory(db)).toEqual([]);
   expect(await listFeedback(db)).toEqual([]);
+});
+
+it('stores an optional microphone measurement with the answer', async () => {
+  await insertCoachSession(db, makePlan('a', '2026-12-01'), checkIn);
+  const summary = {
+    soundSeconds: 12,
+    meanDb: -24,
+    evenness: 82,
+    pitchStdSemitones: null,
+    medianHz: null,
+    lowestHz: null,
+    highestHz: null,
+    rangeSemitones: null,
+  };
+  await saveFeedback(db, 'a', 'BR2', 'yes', new Date(5), summary);
+  await saveFeedback(db, 'a', 'BR2', 'mostly', new Date(6)); // changing the answer keeps the measurement
+  const m = await listMeasurements(db, 'BR2');
+  expect(m).toHaveLength(1);
+  expect(m[0]?.summary.evenness).toBe(82);
+  expect((await listFeedbackForSession(db, 'a')).get('BR2')).toBe('mostly');
 });

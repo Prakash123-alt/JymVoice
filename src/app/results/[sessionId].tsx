@@ -7,6 +7,7 @@ import { RecordingPlayer } from '@/components/RecordingPlayer';
 import { AppText, Button, Card, Screen } from '@/components/ui';
 import { getSession, listRecordingsForSession } from '@/db/repositories';
 import type { Recording, Session } from '@/db/types';
+import { useT } from '@/i18n/useT';
 
 type Loaded = { session: Session; baseline: Recording | null; proof: Recording | null };
 
@@ -14,6 +15,7 @@ export default function Results() {
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
   const db = useSQLiteContext();
   const [data, setData] = useState<Loaded | null | 'missing'>(null);
+  const { t } = useT();
 
   useEffect(() => {
     const id = Number(sessionId);
@@ -42,8 +44,8 @@ export default function Results() {
   if (data === 'missing') {
     return (
       <Screen edges={['bottom']}>
-        <AppText>This session no longer exists.</AppText>
-        <Button label="Home" onPress={() => router.dismissTo('/')} />
+        <AppText>{t('noLongerExists')}</AppText>
+        <Button label={t('home')} onPress={() => router.dismissTo('/')} />
       </Screen>
     );
   }
@@ -51,38 +53,38 @@ export default function Results() {
   return (
     <Screen scroll edges={['bottom']}>
       <AppText variant="title" accessibilityRole="header">
-        Before &amp; after
+        {t('beforeAfter')}
       </AppText>
-      <AppText color="textMuted">Listen to both. Notice pace, clarity and how you end the sentence.</AppText>
+      <AppText color="textMuted">{t('listenBoth')}</AppText>
 
       <Card>
         {data.baseline ? (
           <RecordingPlayer
             id="before"
             uri={recordingUri(data.baseline.fileName)}
-            label="Before"
+            label={t('before')}
             durationMs={data.baseline.durationMs}
           />
         ) : (
-          <AppText color="textMuted">No baseline recording.</AppText>
+          <AppText color="textMuted">{t('noBaseline')}</AppText>
         )}
         {data.proof ? (
           <RecordingPlayer
             id="after"
             uri={recordingUri(data.proof.fileName)}
-            label="After"
+            label={t('after')}
             durationMs={data.proof.durationMs}
           />
         ) : (
-          <AppText color="textMuted">No after recording.</AppText>
+          <AppText color="textMuted">{t('noAfter')}</AppText>
         )}
       </Card>
 
       <AppText variant="caption" color="textMuted">
-        Measured changes (pace, volume, pitch steadiness) appear here from Phase 2.
+        {t('resultsMeasureNote')}
       </AppText>
 
-      <Button label="Done" onPress={() => router.dismissTo('/')} />
+      <Button label={t('done')} onPress={() => router.dismissTo('/')} />
     </Screen>
   );
 }

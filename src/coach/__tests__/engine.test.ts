@@ -2,6 +2,7 @@ import {
   allocate,
   buildSession,
   computeProgress,
+  healthFlagsFromNotes,
   hissCount,
   intensityFor,
   isFirstWeek,
@@ -282,12 +283,17 @@ describe('progression', () => {
     answers.map((answer, i) => ({ exerciseId: id, answer, createdAt: i }));
 
   it('levels up after 3 easy sessions in a row', () => {
-    expect(computeProgress(fb('BR2', ['yes', 'yes'])).get('BR2')).toEqual({ level: 0, easyStreak: 2 });
-    expect(computeProgress(fb('BR2', ['yes', 'yes', 'yes'])).get('BR2')).toEqual({ level: 1, easyStreak: 0 });
+    expect(computeProgress(fb('R1', ['yes', 'yes'])).get('R1')).toEqual({ level: 0, easyStreak: 2 });
+    expect(computeProgress(fb('R1', ['yes', 'yes', 'yes'])).get('R1')).toEqual({ level: 1, easyStreak: 0 });
+  });
+
+  it('the hiss ladder moves up after each even session (spec: when the previous count stayed even)', () => {
+    expect(computeProgress(fb('BR2', ['yes'])).get('BR2')).toEqual({ level: 1, easyStreak: 0 });
+    expect(computeProgress(fb('BR2', ['yes', 'mostly', 'yes'])).get('BR2')).toEqual({ level: 2, easyStreak: 0 });
   });
 
   it('any "mostly" or "no" resets the streak', () => {
-    expect(computeProgress(fb('BR2', ['yes', 'yes', 'mostly', 'yes'])).get('BR2')).toEqual({
+    expect(computeProgress(fb('R1', ['yes', 'yes', 'mostly', 'yes'])).get('R1')).toEqual({
       level: 0,
       easyStreak: 1,
     });
@@ -300,7 +306,7 @@ describe('progression', () => {
   });
 
   it('the hiss count in the plan follows progress', () => {
-    const feedback = fb('BR2', ['yes', 'yes', 'yes']);
+    const feedback = fb('BR2', ['yes']);
     const hiss = (f: FeedbackEntry[]) => {
       for (let d = 1; d <= 10; d++) {
         const p = plan({ feedback: f, date: `2026-12-${String(d).padStart(2, '0')}` });
@@ -338,5 +344,35 @@ describe('helpers', () => {
     expect(ids(trimmed).filter((i) => EXERCISES[i].block !== 'breath')).toEqual(
       flat.filter((i) => EXERCISES[i].block !== 'breath'),
     );
+  });
+});
+
+describe('profile extras', () => {
+  it.each([
+    ['I have asthma', 'lung'],
+    ['high BP', 'blood_pressure'],
+    ['मुझे दमा है', 'lung'],
+    ['గర్భవతిని', 'pregnancy'],
+    ['sometimes I feel dizzy', 'dizziness'],
+  ] as const)('reads health notes: %s', (notes, flag) => {
+    expect(healthFlagsFromNotes(notes)).toContain(flag);
+  });
+
+  it('does not flag harmless notes', () => {
+    expect(healthFlagsFromNotes('I teach music to kids')).toEqual([]);
+  });
+
+  it('health notes switch off breath-hold walking like a ticked box', () => {
+    for (let d = 1; d <= 20; d++) {
+      const date = `2026-12-${String(d).padStart(2, '0')}`;
+      const p = plan({ date, profile: profile({ healthNotes: 'mild asthma' }), checkIn: checkIn({ voiceScore: 5, minutes: 20 }) });
+      expect(ids(p)).not.toContain('BR4');
+    }
+  });
+
+  it('adds mirror checks only when the user has a mirror', () => {
+    const all = (p: SessionPlan) => p.blocks.flatMap((b) => b.exercises.flatMap((e) => e.steps)).join(' ');
+    expect(all(plan({ profile: profile({ equipment: ['mirror'] }) }))).toMatch(/mirror/);
+    expect(all(plan())).not.toMatch(/mirror/);
   });
 });

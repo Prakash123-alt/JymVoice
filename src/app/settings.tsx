@@ -3,11 +3,12 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { Alert } from 'react-native';
 
-import { ChoiceChips } from '@/components/form';
+import { CheckRow, ChoiceChips, Field } from '@/components/form';
 import { AppText, Button, Card, Screen } from '@/components/ui';
 import { LANGUAGE_NAMES, LANGUAGES } from '@/i18n';
 import { useT } from '@/i18n/useT';
 import { deleteAllUserData } from '@/services/recordings';
+import { cancelReminders, parseTime, scheduleDailyReminder } from '@/services/reminders';
 import { useSettingsStore } from '@/state/settingsStore';
 
 export default function Settings() {
@@ -15,8 +16,32 @@ export default function Settings() {
   const resetLocal = useSettingsStore((s) => s.resetLocal);
   const setLanguage = useSettingsStore((s) => s.setLanguage);
   const profile = useSettingsStore((s) => s.profile);
+  const readAloud = useSettingsStore((s) => s.readAloud);
+  const setReadAloud = useSettingsStore((s) => s.setReadAloud);
+  const reminderTime = useSettingsStore((s) => s.reminderTime);
+  const setReminderTime = useSettingsStore((s) => s.setReminderTime);
   const { t, lang } = useT();
   const [deleting, setDeleting] = useState(false);
+  const [reminderMsg, setReminderMsg] = useState<string | null>(null);
+
+  const reminder = parseTime(reminderTime);
+  const applyReminder = async (hhmm: string | null) => {
+    if (hhmm === null) {
+      await cancelReminders();
+      await setReminderTime(db, null);
+      setReminderMsg(null);
+      return;
+    }
+    const ok = await scheduleDailyReminder(hhmm, lang);
+    if (ok) {
+      await setReminderTime(db, hhmm);
+      setReminderMsg(t('reminderSet', { time: hhmm }));
+    } else {
+      await setReminderTime(db, null);
+      setReminderMsg(t('reminderDenied'));
+    }
+  };
+  const pad = (n: number) => String(n).padStart(2, '0');
 
   const confirmDelete = () => {
     Alert.alert(t('deleteConfirmTitle'), t('deleteConfirmBody'), [
@@ -28,6 +53,7 @@ export default function Settings() {
           setDeleting(true);
           try {
             await deleteAllUserData(db);
+            await cancelReminders();
             resetLocal();
             router.dismissTo('/');
           } catch (e) {
@@ -68,8 +94,37 @@ export default function Settings() {
       </Card>
 
       <Card>
+        <AppText variant="heading">{t('readAloud')}</AppText>
+        <AppText variant="caption" color="textMuted">
+          {t('readAloudHint')}
+        </AppText>
+        <CheckRow label={t('readAloud')} value={readAloud} onChange={(v) => void setReadAloud(db, v)} />
+      </Card>
+
+      <Card>
         <AppText variant="heading">{t('reminderTitle')}</AppText>
-        <AppText color="textMuted">{t('reminderBody')}</AppText>
+        <CheckRow
+          label={t('reminderOn')}
+          value={reminder !== null}
+          onChange={(on) => void applyReminder(on ? '08:00' : null)}
+        />
+        {reminder ? (
+          <>
+            <Field label={t('reminderAt')}>
+              <ChoiceChips
+                options={[6, 7, 8, 9, 10, 12, 15, 17, 18, 19, 20, 21].map((h) => ({ value: h, label: `${pad(h)}:—` }))}
+                value={reminder.hour}
+                onChange={(h) => void applyReminder(`${pad(h)}:${pad(reminder.minute)}`)}
+              />
+              <ChoiceChips
+                options={[0, 15, 30, 45].map((m) => ({ value: m, label: `—:${pad(m)}` }))}
+                value={reminder.minute}
+                onChange={(m) => void applyReminder(`${pad(reminder.hour)}:${pad(m)}`)}
+              />
+            </Field>
+          </>
+        ) : null}
+        {reminderMsg ? <AppText color="textMuted">{reminderMsg}</AppText> : null}
       </Card>
 
       <Card>

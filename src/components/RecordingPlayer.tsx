@@ -2,6 +2,7 @@ import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useT } from '@/i18n/useT';
 import { formatClock } from '@/lib/dates';
 import { usePlaybackStore } from '@/state/playbackStore';
 import { MIN_TOUCH } from '@/theme/tokens';
@@ -23,6 +24,7 @@ type Props = {
  */
 export function RecordingPlayer({ id, uri, label, durationMs }: Props) {
   const t = useTheme();
+  const { t: tr } = useT();
   const player = useAudioPlayer(uri, { updateInterval: 250 });
   const status = useAudioPlayerStatus(player);
   const activeId = usePlaybackStore((s) => s.activeId);
@@ -58,7 +60,7 @@ export function RecordingPlayer({ id, uri, label, durationMs }: Props) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${status.playing ? 'Pause' : 'Play'} ${label}`}
+      accessibilityLabel={`${status.playing ? tr('pause') : tr('play')} ${label}`}
       accessibilityHint={`Recording length ${formatClock(total)}`}
       disabled={!status.isLoaded}
       onPress={toggle}

@@ -2,6 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 
+import { SA_NOTES } from '@/audio-metrics/drone';
 import {
   EQUIPMENT,
   GOALS,
@@ -133,6 +134,15 @@ export default function CoachProfileScreen() {
         </Field>
 
         <CheckRow label={t('saDrone')} value={p.useSaDrone} onChange={(v) => update('useSaDrone', v)} />
+        {p.useSaDrone ? (
+          <Field label={t('saNote')} hint={t('saNoteHint')}>
+            <ChoiceChips
+              options={SA_NOTES.map((n) => ({ value: n, label: n }))}
+              value={p.saNote ?? 'C#'}
+              onChange={(v) => update('saNote', v)}
+            />
+          </Field>
+        ) : null}
 
         <AppText variant="caption" color="textMuted">
           {t('disclaimer')}

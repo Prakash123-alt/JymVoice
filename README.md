@@ -26,12 +26,22 @@ network) in `src/coach/`. The app's text and every exercise are available in **E
 - **Session builder:** Body → Breath (BR1 always first) → Resonance → Range → Transfer → Cool down, using the
   10-minute time table scaled to 5/10/15/20 min. Range is skipped on GENTLE days and in a beginner's first week.
   Without a straw, straw work is swapped for lip trills or humming. The same exercise set is never used more than
-  3 days in a row. Pitch work can be anchored to Sa with a tanpura/shruti drone.
+  3 days in a row. Pitch work can be anchored to Sa with a built-in tanpura drone, synthesised on the phone
+  for the user's chosen Sa (C–B). Mirror checks appear in posture, breath and tongue exercises for users who have
+  a mirror. Health notes are scanned for keywords (asthma, BP, pregnancy, heart, dizziness, in EN/HI/TE) and
+  count as ticked health boxes.
 - **Progression:** an exercise levels up after 3 sessions in a row answered "yes (easy and even)". The hiss ladder
-  goes 12 → 16 → 20 → 24 counts, and NG-siren glides widen from a fifth → an octave → full range.
+  goes 12 → 16 → 20 → 24 counts and moves up after a single even session, as the spec asks; and NG-siren glides widen from a fifth → an octave → full range.
 - **Live mode:** one exercise and one instruction at a time, with the "why", the sensory cue, mistakes to watch
   for, a timer and one quick yes / mostly / no question. Plans can be shared as JSON in the coach schema
   (`SessionPlan` in `types.ts`, plus a `feedback_question` per exercise).
+- **Spoken guidance:** optional read-aloud of each instruction and question with the phone's text-to-speech
+  (`en-IN`, `hi-IN`, `te-IN`; Hindi/Telugu need those voices installed on the phone).
+- **Measure with the microphone:** for the hiss, lip trill, sirens and steady-tone exercises the app can listen
+  (16 kHz PCM stream, analysed live, never saved) and report evenness, pitch steadiness or range, then suggest a
+  yes / mostly / no answer. Code: `src/audio-metrics/` (RMS, YIN pitch, summaries) with unit tests.
+- **Streaks, charts, reminders:** current and best streak on Home; minutes per day (14 days) and hiss-evenness
+  trend on Progress; an optional daily local notification at a chosen time (Settings).
 
 ## Status
 
@@ -39,10 +49,10 @@ network) in `src/coach/`. The app's text and every exercise are available in **E
 |---|---|---|
 | 1 | Scaffold, navigation, theming, SQLite schema, record + playback | ✅ done |
 | C | Voice Gym Coach: check-in, safety, library, builder, progression, live mode, EN/HI/TE | ✅ done |
-| 2 | PCM streaming + `audio-metrics` (YIN, RMS, VAD) with tests | — |
-| 3 | Skia live meters, coach audio | — |
+| 2 | PCM streaming + `audio-metrics` (YIN, RMS, evenness, range) with tests | ✅ done (coach exercises) |
+| 3 | Live meters, spoken guidance, tanpura drone | ✅ done (View-based meters, no Skia) |
 | 4 | On-device STT, WPM/pauses/fillers, fix-tip engine | — |
-| 5 | Results deltas, progress charts, streaks, reminders | — |
+| 5 | Progress charts, streaks, reminders | ✅ done (before/after deltas still to do) |
 | 6 | Permissions polish, error states, a11y, release builds | — |
 
 ## Stack
@@ -91,7 +101,7 @@ src/
     workout.tsx          Workout player (Phase 1: baseline → warm-up list → proof)
     results/[sessionId]  Before/after
     progress.tsx         Day 1 vs latest, session history
-    settings.tsx         Delete all data (reminder in Phase 5)
+    settings.tsx         Language, read-aloud, daily reminder, delete all data
   audio/               Recording hook, recording presets, on-device file storage
   components/          UI primitives (Screen, Button, Card, AppText), players, recorder UI
   content/             Practice text and workout plans (edit copy here, not in screens)
@@ -125,7 +135,7 @@ Phase 2 will add a native PCM stream → off-JS-thread metrics → ≤30 Hz fram
 | `recordings` | `kind` baseline/proof/drill, **relative** `file_name`, duration |
 | `metrics` | one row per (recording, metric name); units are encoded in the name (`wpm`, `dropoff_db`, …) |
 | `coach_sessions` | one per coach session: check-in JSON, generated plan JSON, intensity, status |
-| `exercise_feedback` | one yes / mostly / no answer per (session, exercise); progression is replayed from these |
+| `exercise_feedback` | one yes / mostly / no answer per (session, exercise), plus optional `metrics_json` from the mic check; progression is replayed from these |
 
 Foreign keys cascade: deleting a session removes its recordings' rows and metrics.
 Recording files are stored by relative name because the iOS app-container path changes between app updates.
@@ -136,11 +146,11 @@ Recording files are stored by relative name because the iOS app-container path c
 module (`src/db/testing/nodeSqliteDb.ts`), behind the same `Db` interface the app uses with expo-sqlite,
 so no extra test dependency is needed.
 
-## Known limitations (Phase 1)
+## Known limitations
 
 - Recordings are AAC `.m4a` at 44.1 kHz mono. Phase 2 switches to 16 kHz mono WAV from the PCM stream so the
   stored file is exactly what the metrics analysed.
-- The live level bar uses the recorder's ~10 Hz metering. The Skia meter arrives in Phase 3.
-- The warm-up step is a list of upcoming exercises; guided, timed steps arrive in Phase 3.
-- No metrics, streaks, charts or reminders yet (Phases 2–5).
+- The before/after recording flow does not measure pace, volume or pitch yet; the guided coach session does.
+- Microphone measurements are approximations for practice feedback, not clinical measurements.
+- Hindi and Telugu text was machine-written and should be reviewed by native speakers.
 - iOS has not been built or run yet (developed on Windows). Needs a Mac or an EAS cloud build.

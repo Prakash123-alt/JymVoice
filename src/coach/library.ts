@@ -3,6 +3,7 @@
  * All text is in English, Hindi and Telugu. Steps can contain placeholders that
  * the session builder fills in: {reps}, {hiss}, {glide}, {range}, {line}.
  */
+import type { MeasureKind } from '@/audio-metrics';
 import type { L } from '@/i18n';
 
 import type { BlockName, Equipment, ExerciseId, Intensity, Level } from './types';
@@ -13,7 +14,8 @@ export type StepCondition =
   | 'straw' // user has a straw
   | 'no_straw'
   | 'spoken' // transfer uses a spoken line (speaking / acting / voice health / general)
-  | 'sung'; // transfer uses a song phrase (singing)
+  | 'sung' // transfer uses a song phrase (singing)
+  | 'mirror'; // user has a mirror
 
 export type Step = { t: L; only?: Intensity[]; if?: StepCondition };
 
@@ -40,6 +42,10 @@ export type ExerciseDef = {
   healthSensitive?: boolean;
   /** Preferred on GENTLE days (release, straw work, soft volume). */
   gentle?: boolean;
+  /** What the optional microphone check measures for this exercise. */
+  measure?: MeasureKind;
+  /** Sessions in a row answered "yes" before it levels up (default 3). */
+  levelUpAfter?: number;
 };
 
 const SA_STEP: Step = {
@@ -209,6 +215,14 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
         },
       },
       {
+        if: 'mirror',
+        t: {
+          en: 'Side-on to the mirror: check that your ear, shoulder and hip line up.',
+          hi: 'आईने की ओर बगल से खड़े हों: देखें कि कान, कंधा और कूल्हा एक सीध में हों।',
+          te: 'అద్దానికి పక్కగా నిలబడండి: చెవి, భుజం, తుంటి ఒకే వరుసలో ఉన్నాయో చూడండి.',
+        },
+      },
+      {
         t: {
           en: 'Find a balanced, upright posture with your head floating on top of your spine.',
           hi: 'संतुलित, सीधी मुद्रा पाएँ — सिर रीढ़ के ऊपर हल्का टिका रहे।',
@@ -262,6 +276,14 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
         },
       },
       {
+        if: 'mirror',
+        t: {
+          en: 'Watch in the mirror: your shoulders should not rise as you breathe in.',
+          hi: 'आईने में देखें: साँस लेते समय कंधे ऊपर नहीं उठने चाहिए।',
+          te: 'అద్దంలో చూడండి: శ్వాస తీసుకునేటప్పుడు భుజాలు పైకి లేవకూడదు.',
+        },
+      },
+      {
         only: ['CHALLENGE'],
         t: {
           en: 'Hold gently for 4 counts — no tightness in the throat.',
@@ -304,6 +326,9 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
 
   BR2: {
     id: 'BR2',
+    measure: 'evenness',
+    // Spec: raise the hiss count as soon as the previous count stayed even.
+    levelUpAfter: 1,
     block: 'breath',
     name: { en: 'Sustained Hiss', hi: 'लंबी "स्स्स"', te: 'నిరంతర హిస్' },
     why: {
@@ -365,6 +390,7 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
 
   BR3: {
     id: 'BR3',
+    measure: 'evenness',
     block: 'breath',
     gentle: true,
     name: { en: 'Straw Bubbles in Water', hi: 'पानी में स्ट्रॉ के बुलबुले', te: 'నీటిలో స్ట్రా బుడగలు' },
@@ -495,6 +521,7 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
   // ----------------------------------------------------------- RESONANCE
   R1: {
     id: 'R1',
+    measure: 'range',
     block: 'resonance',
     name: { en: 'NG Sirens', hi: '"ङ" साइरन', te: '"ఙ" సైరన్లు' },
     why: {
@@ -555,6 +582,7 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
 
   R2: {
     id: 'R2',
+    measure: 'steady_pitch',
     block: 'resonance',
     gentle: true,
     name: { en: 'Straw Phonation', hi: 'स्ट्रॉ से गुनगुनाना', te: 'స్ట్రా ద్వారా స్వరం' },
@@ -643,6 +671,14 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
           en: 'Let the middle of your tongue bulge gently forward.',
           hi: 'जीभ के बीच के हिस्से को हल्का आगे उभरने दें।',
           te: 'నాలుక మధ్య భాగాన్ని సున్నితంగా ముందుకు ఉబ్బనివ్వండి.',
+        },
+      },
+      {
+        if: 'mirror',
+        t: {
+          en: 'Use the mirror to check the tongue tip stays touching the lower teeth.',
+          hi: 'आईने में देखें कि जीभ की नोक निचले दाँतों को छूती रहे।',
+          te: 'నాలుక కొన కింది పళ్ళను తాకుతూనే ఉందో అద్దంలో చూడండి.',
         },
       },
       {
@@ -790,6 +826,7 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
   // --------------------------------------------------------------- RANGE
   RA1: {
     id: 'RA1',
+    measure: 'range',
     block: 'range',
     name: { en: 'Easy Range Sirens', hi: 'आसान रेंज साइरन', te: 'సులభ పరిధి సైరన్లు' },
     why: {
@@ -847,6 +884,7 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
 
   RA2: {
     id: 'RA2',
+    measure: 'steady_pitch',
     block: 'range',
     minLevel: 'intermediate',
     name: {
@@ -1030,6 +1068,7 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
 
   C2: {
     id: 'C2',
+    measure: 'steady_pitch',
     block: 'cool_down',
     gentle: true,
     name: { en: 'Straw Cool Down', hi: 'स्ट्रॉ कूल-डाउन', te: 'స్ట్రా కూల్-డౌన్' },

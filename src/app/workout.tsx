@@ -6,10 +6,12 @@ import { Alert, View } from 'react-native';
 import { TakeRecorder } from '@/components/TakeRecorder';
 import { AppText, Button, Card, Screen } from '@/components/ui';
 import { BASELINE_SENTENCE } from '@/content/scripts';
-import { planFor } from '@/content/workoutPlan';
+import { planFor, type ExerciseId } from '@/content/workoutPlan';
 import { createSession, finishSession } from '@/db/repositories';
 import type { WorkoutMode } from '@/db/types';
 import { saveTake } from '@/services/recordings';
+import { pick, type UiKey } from '@/i18n';
+import { useT } from '@/i18n/useT';
 import { useWorkoutStore } from '@/state/workoutStore';
 import { useTheme } from '@/theme/useTheme';
 
@@ -18,6 +20,8 @@ export default function Workout() {
   const mode: WorkoutMode = params.mode === 'quick' ? 'quick' : 'full';
   const db = useSQLiteContext();
   const t = useTheme();
+  const { t: tr, lang } = useT();
+  const sentence = pick(BASELINE_SENTENCE, lang);
 
   const step = useWorkoutStore((s) => s.step);
   const begin = useWorkoutStore((s) => s.begin);
@@ -34,10 +38,10 @@ export default function Workout() {
 
   // Confirm before leaving mid-workout (close button, Android back, gestures).
   const disableExitGuard = usePreventRemove(guardExit, ({ repeat }) => {
-    Alert.alert('Leave this warm-up?', 'Anything you recorded so far stays on your phone.', [
-      { text: 'Keep going', style: 'cancel' },
+    Alert.alert(tr('wkLeaveTitle'), tr('wkLeaveBody'), [
+      { text: tr('keepGoing'), style: 'cancel' },
       {
-        text: 'Leave',
+        text: tr('leave'),
         style: 'destructive',
         onPress: () => {
           setGuardExit(false);
@@ -56,17 +60,17 @@ export default function Workout() {
     <>
       <Stack.Screen
         options={{
-          title: mode === 'quick' ? 'Quick warm-up' : 'Daily warm-up',
-          headerLeft: () => <Button label="Close" variant="ghost" onPress={() => router.back()} />,
+          title: mode === 'quick' ? tr('wkTitleQuick') : tr('wkTitleFull'),
+          headerLeft: () => <Button label={tr('close')} variant="ghost" onPress={() => router.back()} />,
         }}
       />
       <Screen scroll edges={['bottom']}>
         {step === 'baseline' && (
           <TakeRecorder
-            title="First, your baseline"
-            instructions="Read the sentence at your normal pace and volume. You'll record it again at the end."
-            sentence={BASELINE_SENTENCE}
-            saveLabel="Keep it & start warm-up"
+            title={tr('wkBaselineTitle')}
+            instructions={tr('wkBaselineBody')}
+            sentence={sentence}
+            saveLabel={tr('wkBaselineSave')}
             onSave={async (take) => {
               // Reuse the session if a previous save attempt created it.
               let id = useWorkoutStore.getState().sessionId;
@@ -83,32 +87,32 @@ export default function Workout() {
         {step === 'warmup' && (
           <View style={{ gap: t.spacing.md }}>
             <AppText variant="title" accessibilityRole="header">
-              Warm-up
+              {tr('wkWarmup')}
             </AppText>
             {warmupSteps.map((s, i) => (
               <Card key={s.id}>
                 <AppText variant="heading">
-                  {i + 1}. {s.title} · {s.seconds}s
+                  {i + 1}. {tr(stepTitleKey(s.id, mode))} · {s.seconds}s
                 </AppText>
-                <AppText color="textMuted">{s.summary}</AppText>
+                <AppText color="textMuted">{tr(stepSummaryKey(s.id, mode))}</AppText>
               </Card>
             ))}
             <AppText variant="caption" color="textMuted">
-              Guided, timed steps with live meters are added in Phase 3.
+              {tr('wkWarmupNote')}
             </AppText>
-            <Button label="Continue to re-record" onPress={() => goTo('proof')} />
+            <Button label={tr('wkContinue')} onPress={() => goTo('proof')} />
           </View>
         )}
 
         {step === 'proof' && (
           <TakeRecorder
-            title="Now, the proof"
-            instructions="Read the same sentence again. We'll put it next to your baseline."
-            sentence={BASELINE_SENTENCE}
-            saveLabel="See my before & after"
+            title={tr('wkProofTitle')}
+            instructions={tr('wkProofBody')}
+            sentence={sentence}
+            saveLabel={tr('wkProofSave')}
             onSave={async (take) => {
               const id = useWorkoutStore.getState().sessionId;
-              if (id === null) throw new Error('Session missing — please restart the warm-up.');
+              if (id === null) throw new Error(tr('wkSessionMissing'));
               await saveTake(db, id, 'proof', take);
               await finishSession(db, id, 'completed');
               setGuardExit(false);
@@ -120,4 +124,15 @@ export default function Workout() {
       </Screen>
     </>
   );
+}
+
+function stepTitleKey(id: ExerciseId, mode: WorkoutMode): UiKey {
+  if (id === 'hum' && mode === 'quick') return 'wk_quiet_hum';
+  return id === 'proof' ? 'wkProofTitle' : `wk_${id}`;
+}
+
+function stepSummaryKey(id: ExerciseId, mode: WorkoutMode): UiKey {
+  if (id === 'hum' && mode === 'quick') return 'wk_quiet_hum_sum';
+  if (id === 'phrases' && mode === 'quick') return 'wk_phrases_quick_sum';
+  return id === 'proof' ? 'wkProofBody' : `wk_${id}_sum`;
 }

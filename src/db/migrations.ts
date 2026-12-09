@@ -67,6 +67,11 @@ const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX idx_exercise_feedback_exercise ON exercise_feedback (exercise_id, created_at);
   `,
+
+  // v2 -> v3: optional on-device voice measurement saved with each answer
+  `
+  ALTER TABLE exercise_feedback ADD COLUMN metrics_json TEXT;
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

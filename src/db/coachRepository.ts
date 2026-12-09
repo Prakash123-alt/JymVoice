@@ -1,3 +1,4 @@
+import type { TakeSummary } from '@/audio-metrics';
 import { planExerciseIds } from '@/coach/engine';
 import type {
   CheckIn,
@@ -120,12 +121,34 @@ export async function saveFeedback(
   exerciseId: ExerciseId,
   answer: FeedbackAnswer,
   now: Date = new Date(),
+  metrics: TakeSummary | null = null,
 ): Promise<void> {
   await db.runAsync(
-    'INSERT INTO exercise_feedback (session_id, exercise_id, answer, created_at) VALUES (?, ?, ?, ?) ' +
-      'ON CONFLICT (session_id, exercise_id) DO UPDATE SET answer = excluded.answer',
-    [sessionId, exerciseId, answer, now.getTime()],
+    'INSERT INTO exercise_feedback (session_id, exercise_id, answer, created_at, metrics_json) VALUES (?, ?, ?, ?, ?) ' +
+      'ON CONFLICT (session_id, exercise_id) DO UPDATE SET answer = excluded.answer, ' +
+      'metrics_json = COALESCE(excluded.metrics_json, exercise_feedback.metrics_json)',
+    [sessionId, exerciseId, answer, now.getTime(), metrics ? JSON.stringify(metrics) : null],
   );
+}
+
+export type Measurement = { createdAt: number; summary: TakeSummary };
+
+/** Saved microphone measurements for one exercise, oldest first. */
+export async function listMeasurements(db: Db, exerciseId: ExerciseId, limit = 20): Promise<Measurement[]> {
+  const rows = await db.getAllAsync<{ created_at: number; metrics_json: string }>(
+    'SELECT created_at, metrics_json FROM exercise_feedback WHERE exercise_id = ? AND metrics_json IS NOT NULL ' +
+      'ORDER BY created_at DESC LIMIT ?',
+    [exerciseId, limit],
+  );
+  return rows.reverse().map((r) => ({ createdAt: r.created_at, summary: JSON.parse(r.metrics_json) as TakeSummary }));
+}
+
+/** Completed coach sessions as (date, minutes), for the practice chart. */
+export async function listCoachMinutes(db: Db): Promise<{ date: string; minutes: number }[]> {
+  const sessions = await listCoachSessions(db, 200);
+  return sessions
+    .filter((s) => s.status === 'completed')
+    .map((s) => ({ date: s.localDate, minutes: s.plan.total_minutes }));
 }
 
 export async function listFeedback(db: Db): Promise<FeedbackEntry[]> {

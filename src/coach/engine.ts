@@ -12,6 +12,8 @@ import { DEFAULT_LINES, EXERCISES, GLIDE_WIDTHS, HISS_LADDER, type ExerciseDef, 
 import { BODY_SUMMARY, INTENSITY_LABEL, MSG } from './messages';
 import {
   BLOCK_ORDER,
+  HEALTH_FLAGS,
+  type HealthFlag,
   type BlockName,
   type CheckIn,
   type CoachProfile,
@@ -56,6 +58,11 @@ export type ExerciseProgress = { level: number; easyStreak: number };
 /** Sessions in a row that must feel easy and even before an exercise levels up. */
 export const SESSIONS_TO_LEVEL_UP = 3;
 
+/** Per exercise: the hiss ladder moves up after one even session; everything else after three. */
+export function sessionsToLevelUp(id: ExerciseId): number {
+  return EXERCISES[id].levelUpAfter ?? SESSIONS_TO_LEVEL_UP;
+}
+
 export function computeProgress(feedback: readonly FeedbackEntry[]): Map<ExerciseId, ExerciseProgress> {
   const progress = new Map<ExerciseId, ExerciseProgress>();
   const ordered = [...feedback].sort((a, b) => a.createdAt - b.createdAt);
@@ -63,7 +70,7 @@ export function computeProgress(feedback: readonly FeedbackEntry[]): Map<Exercis
     const p = progress.get(f.exerciseId) ?? { level: 0, easyStreak: 0 };
     if (f.answer === 'yes') {
       p.easyStreak += 1;
-      if (p.easyStreak >= SESSIONS_TO_LEVEL_UP) {
+      if (p.easyStreak >= sessionsToLevelUp(f.exerciseId)) {
         p.level += 1;
         p.easyStreak = 0;
       }
@@ -196,6 +203,26 @@ export type BuildResult = { kind: 'stop'; message: string } | { kind: 'plan'; pl
 
 const LEVEL_RANK: Record<Level, number> = { beginner: 0, intermediate: 1, advanced: 2 };
 
+/**
+ * Health keywords in the free-text notes (English, Hindi, Telugu). Any match
+ * counts like a ticked health box: breath-hold work is switched off.
+ */
+const HEALTH_KEYWORDS: Record<HealthFlag, RegExp> = {
+  pregnancy: /pregnan|गर्भ|గర్భ/i,
+  heart: /heart|cardiac|हृदय|दिल|గుండె/i,
+  blood_pressure: /blood\s*pressure|hypertension|\bb\.?p\b|ब्लड\s*प्रेशर|रक्तचाप|बीपी|రక్తపోటు|బీపీ/i,
+  lung: /lung|asthma|copd|bronch|फेफड़|दमा|अस्थमा|ఊపిరితిత్తు|ఆస్తమా|ఉబ్బసం/i,
+  dizziness: /dizz|vertigo|faint|चक्कर|बेहोश|తల\s*తిరుగు|కళ్ళు\s*తిరుగు/i,
+};
+
+export function healthFlagsFromNotes(notes: string): HealthFlag[] {
+  return HEALTH_FLAGS.filter((f) => HEALTH_KEYWORDS[f].test(notes));
+}
+
+export function effectiveHealthFlags(profile: CoachProfile): HealthFlag[] {
+  return [...new Set([...profile.healthFlags, ...healthFlagsFromNotes(profile.healthNotes)])];
+}
+
 type Ctx = {
   lang: Lang;
   intensity: Intensity;
@@ -203,6 +230,7 @@ type Ctx = {
   checkIn: CheckIn;
   hasStraw: boolean;
   hasGlass: boolean;
+  healthFlags: HealthFlag[];
   usage: Map<ExerciseId, Usage>;
   progress: Map<ExerciseId, ExerciseProgress>;
   date: string;
@@ -213,7 +241,7 @@ function isEligible(def: ExerciseDef, ctx: Ctx): boolean {
   if (def.needs.includes('glass_of_water') && !ctx.hasGlass) return false;
   if (def.challengeOnly && ctx.intensity !== 'CHALLENGE') return false;
   if (def.minLevel && LEVEL_RANK[ctx.profile.level] < LEVEL_RANK[def.minLevel]) return false;
-  if (def.healthSensitive && (ctx.profile.healthFlags.length > 0 || ctx.checkIn.dizzy)) return false;
+  if (def.healthSensitive && (ctx.healthFlags.length > 0 || ctx.checkIn.dizzy)) return false;
   return true;
 }
 
@@ -283,6 +311,8 @@ function stepApplies(step: Step, ctx: Ctx): boolean {
       return ctx.profile.goal !== 'singing';
     case 'sung':
       return ctx.profile.goal === 'singing';
+    case 'mirror':
+      return ctx.profile.equipment.includes('mirror');
   }
 }
 
@@ -303,6 +333,7 @@ function render(def: ExerciseDef, seconds: number, ctx: Ctx): PlannedExercise {
 
   const equipment = new Set<PlanEquipment>();
   for (const n of def.needs) if (n !== 'mirror') equipment.add(n);
+  // The mirror isn't in the plan schema's equipment list; its steps simply appear when the user has one.
   if (steps.some((s) => s.if === 'straw')) equipment.add('straw');
 
   return {
@@ -336,7 +367,7 @@ function nextHint(blocks: PlanBlock[], ctx: Ctx): string {
   for (const b of blocks) {
     for (const e of b.exercises) {
       const p = ctx.progress.get(e.id);
-      if (!p || p.easyStreak !== SESSIONS_TO_LEVEL_UP - 1) continue;
+      if (!p || p.easyStreak !== sessionsToLevelUp(e.id) - 1) continue;
       if (e.id === 'BR2') {
         const next = hissCount(p.level + 1, ctx.intensity);
         if (next > hissCount(p.level, ctx.intensity)) return pick(MSG.hintHiss, lang, { count: next });
@@ -361,6 +392,7 @@ export function buildSession(input: BuildInput): BuildResult {
     checkIn,
     hasStraw: profile.equipment.includes('straw'),
     hasGlass: profile.equipment.includes('glass_of_water'),
+    healthFlags: effectiveHealthFlags(profile),
     usage: usageFor(history, date),
     progress: computeProgress(feedback),
     date,

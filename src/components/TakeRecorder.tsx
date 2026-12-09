@@ -3,6 +3,7 @@ import { Linking, StyleSheet, View } from 'react-native';
 
 import { BASELINE_SECONDS } from '@/audio/recordingOptions';
 import { useTimedRecorder } from '@/audio/useTimedRecorder';
+import { useT } from '@/i18n/useT';
 import { formatClock } from '@/lib/dates';
 import { useTheme } from '@/theme/useTheme';
 
@@ -23,6 +24,7 @@ type Props = {
 /** Record → listen back → re-record or keep. Used for both baseline and proof takes. */
 export function TakeRecorder({ title, instructions, sentence, saveLabel, onSave, maxSeconds = BASELINE_SECONDS }: Props) {
   const t = useTheme();
+  const { t: tr } = useT();
   const rec = useTimedRecorder(maxSeconds);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -35,7 +37,7 @@ export function TakeRecorder({ title, instructions, sentence, saveLabel, onSave,
     try {
       await onSave({ uri: phase.uri, durationMs: phase.durationMs });
     } catch (e) {
-      setSaveError(e instanceof Error ? e.message : 'Could not save the recording.');
+      setSaveError(e instanceof Error ? e.message : tr('rcCouldNotSave'));
     } finally {
       setSaving(false);
     }
@@ -52,7 +54,7 @@ export function TakeRecorder({ title, instructions, sentence, saveLabel, onSave,
 
       <Card>
         <AppText variant="caption" color="textMuted">
-          Read aloud
+          {tr('rcReadAloud')}
         </AppText>
         <AppText variant="heading" style={styles.sentence}>
           “{sentence}”
@@ -63,35 +65,33 @@ export function TakeRecorder({ title, instructions, sentence, saveLabel, onSave,
         <View style={{ gap: t.spacing.sm }} accessibilityLiveRegion="polite">
           <View style={styles.row}>
             <View style={[styles.dot, { backgroundColor: t.colors.recording }]} />
-            <AppText variant="heading">Recording</AppText>
-            <AppText variant="metric" style={styles.timer} accessibilityLabel={`${Math.ceil(remainingMs / 1000)} seconds left`}>
+            <AppText variant="heading">{tr('rcRecording')}</AppText>
+            <AppText variant="metric" style={styles.timer} accessibilityLabel={tr('rcSecondsLeft', { n: Math.ceil(remainingMs / 1000) })}>
               {formatClock(remainingMs + 999)}
             </AppText>
           </View>
           <LevelBar levelDb={rec.levelDb} />
-          <Button label="Stop" variant="danger" onPress={() => void rec.stop()} />
+          <Button label={tr('rcStop')} variant="danger" onPress={() => void rec.stop()} />
         </View>
       )}
 
       {(phase.kind === 'idle' || phase.kind === 'requesting') && (
         <Button
-          label="Start recording"
+          label={tr('rcStart')}
           loading={phase.kind === 'requesting'}
-          accessibilityHint={`Records up to ${maxSeconds} seconds`}
+          accessibilityHint={tr('rcUpTo', { n: maxSeconds })}
           onPress={() => void rec.start()}
         />
       )}
 
       {phase.kind === 'denied' && (
         <Card>
-          <AppText variant="heading">Microphone access is off</AppText>
-          <AppText color="textMuted">
-            VoiceGym needs the mic to record your voice. Recordings never leave your phone.
-          </AppText>
+          <AppText variant="heading">{tr('rcMicOff')}</AppText>
+          <AppText color="textMuted">{tr('rcMicOffBody')}</AppText>
           {phase.canAskAgain ? (
-            <Button label="Try again" onPress={() => void rec.start()} />
+            <Button label={tr('tryAgain')} onPress={() => void rec.start()} />
           ) : (
-            <Button label="Open settings" onPress={() => void Linking.openSettings()} />
+            <Button label={tr('rcOpenSettings')} onPress={() => void Linking.openSettings()} />
           )}
         </Card>
       )}
@@ -101,20 +101,20 @@ export function TakeRecorder({ title, instructions, sentence, saveLabel, onSave,
           <AppText color="danger" accessibilityRole="alert">
             {phase.message}
           </AppText>
-          <Button label="Record again" onPress={() => void rec.start()} />
+          <Button label={tr('rcRecordAgain')} onPress={() => void rec.start()} />
         </Card>
       )}
 
       {phase.kind === 'done' && (
         <View style={{ gap: t.spacing.sm }}>
-          <RecordingPlayer key={phase.uri} id="take" uri={phase.uri} label="Your take" durationMs={phase.durationMs} />
+          <RecordingPlayer key={phase.uri} id="take" uri={phase.uri} label={tr('rcYourTake')} durationMs={phase.durationMs} />
           {saveError && (
             <AppText color="danger" accessibilityRole="alert">
               {saveError}
             </AppText>
           )}
           <Button label={saveLabel} loading={saving} onPress={() => void save()} />
-          <Button label="Re-record" variant="secondary" disabled={saving} onPress={() => void rec.start()} />
+          <Button label={tr('rcReRecord')} variant="secondary" disabled={saving} onPress={() => void rec.start()} />
         </View>
       )}
     </View>
