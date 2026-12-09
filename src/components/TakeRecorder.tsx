@@ -1,0 +1,129 @@
+import { useState } from 'react';
+import { Linking, StyleSheet, View } from 'react-native';
+
+import { BASELINE_SECONDS } from '@/audio/recordingOptions';
+import { useTimedRecorder } from '@/audio/useTimedRecorder';
+import { formatClock } from '@/lib/dates';
+import { useTheme } from '@/theme/useTheme';
+
+import { LevelBar } from './LevelBar';
+import { RecordingPlayer } from './RecordingPlayer';
+import { AppText, Button, Card } from './ui';
+
+type Props = {
+  title: string;
+  instructions: string;
+  sentence: string;
+  saveLabel: string;
+  /** Persist the take. Throwing keeps the user on this step with an error. */
+  onSave: (take: { uri: string; durationMs: number }) => Promise<void>;
+  maxSeconds?: number;
+};
+
+/** Record → listen back → re-record or keep. Used for both baseline and proof takes. */
+export function TakeRecorder({ title, instructions, sentence, saveLabel, onSave, maxSeconds = BASELINE_SECONDS }: Props) {
+  const t = useTheme();
+  const rec = useTimedRecorder(maxSeconds);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const { phase } = rec;
+
+  const save = async () => {
+    if (phase.kind !== 'done') return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await onSave({ uri: phase.uri, durationMs: phase.durationMs });
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : 'Could not save the recording.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remainingMs = maxSeconds * 1000 - rec.elapsedMs;
+
+  return (
+    <View style={{ gap: t.spacing.md }}>
+      <AppText variant="title" accessibilityRole="header">
+        {title}
+      </AppText>
+      <AppText color="textMuted">{instructions}</AppText>
+
+      <Card>
+        <AppText variant="caption" color="textMuted">
+          Read aloud
+        </AppText>
+        <AppText variant="heading" style={styles.sentence}>
+          “{sentence}”
+        </AppText>
+      </Card>
+
+      {phase.kind === 'recording' && (
+        <View style={{ gap: t.spacing.sm }} accessibilityLiveRegion="polite">
+          <View style={styles.row}>
+            <View style={[styles.dot, { backgroundColor: t.colors.recording }]} />
+            <AppText variant="heading">Recording</AppText>
+            <AppText variant="metric" style={styles.timer} accessibilityLabel={`${Math.ceil(remainingMs / 1000)} seconds left`}>
+              {formatClock(remainingMs + 999)}
+            </AppText>
+          </View>
+          <LevelBar levelDb={rec.levelDb} />
+          <Button label="Stop" variant="danger" onPress={() => void rec.stop()} />
+        </View>
+      )}
+
+      {(phase.kind === 'idle' || phase.kind === 'requesting') && (
+        <Button
+          label="Start recording"
+          loading={phase.kind === 'requesting'}
+          accessibilityHint={`Records up to ${maxSeconds} seconds`}
+          onPress={() => void rec.start()}
+        />
+      )}
+
+      {phase.kind === 'denied' && (
+        <Card>
+          <AppText variant="heading">Microphone access is off</AppText>
+          <AppText color="textMuted">
+            VoiceGym needs the mic to record your voice. Recordings never leave your phone.
+          </AppText>
+          {phase.canAskAgain ? (
+            <Button label="Try again" onPress={() => void rec.start()} />
+          ) : (
+            <Button label="Open settings" onPress={() => void Linking.openSettings()} />
+          )}
+        </Card>
+      )}
+
+      {phase.kind === 'error' && (
+        <Card>
+          <AppText color="danger" accessibilityRole="alert">
+            {phase.message}
+          </AppText>
+          <Button label="Record again" onPress={() => void rec.start()} />
+        </Card>
+      )}
+
+      {phase.kind === 'done' && (
+        <View style={{ gap: t.spacing.sm }}>
+          <RecordingPlayer key={phase.uri} id="take" uri={phase.uri} label="Your take" durationMs={phase.durationMs} />
+          {saveError && (
+            <AppText color="danger" accessibilityRole="alert">
+              {saveError}
+            </AppText>
+          )}
+          <Button label={saveLabel} loading={saving} onPress={() => void save()} />
+          <Button label="Re-record" variant="secondary" disabled={saving} onPress={() => void rec.start()} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  sentence: { fontSize: 19, lineHeight: 27 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dot: { width: 12, height: 12, borderRadius: 6 },
+  timer: { marginLeft: 'auto' },
+});

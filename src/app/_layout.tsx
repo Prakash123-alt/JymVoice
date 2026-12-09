@@ -1,0 +1,74 @@
+import { Stack, type ErrorBoundaryProps } from 'expo-router';
+import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, type ReactNode } from 'react';
+import { View } from 'react-native';
+
+import { AppText, Button, Screen } from '@/components/ui';
+import { migrate } from '@/db/migrations';
+import { useSettingsStore } from '@/state/settingsStore';
+import { useTheme } from '@/theme/useTheme';
+
+const DATABASE_NAME = 'voicegym.db';
+
+/** Loads persisted settings into Zustand before any screen renders. */
+function Bootstrap({ children }: { children: ReactNode }) {
+  const db = useSQLiteContext();
+  const hydrated = useSettingsStore((s) => s.hydrated);
+  const hydrate = useSettingsStore((s) => s.hydrate);
+  const t = useTheme();
+
+  useEffect(() => {
+    void hydrate(db);
+  }, [db, hydrate]);
+
+  if (!hydrated) return <View style={{ flex: 1, backgroundColor: t.colors.background }} />;
+  return <>{children}</>;
+}
+
+export default function RootLayout() {
+  const t = useTheme();
+  return (
+    <SQLiteProvider
+      databaseName={DATABASE_NAME}
+      onInit={async (db) => {
+        await migrate(db);
+      }}
+    >
+      <StatusBar style={t.scheme === 'dark' ? 'light' : 'dark'} />
+      <Bootstrap>
+        <Stack
+          screenOptions={{
+            headerStyle: { backgroundColor: t.colors.background },
+            headerTintColor: t.colors.text,
+            headerShadowVisible: false,
+            contentStyle: { backgroundColor: t.colors.background },
+          }}
+        >
+          <Stack.Screen name="index" options={{ title: 'VoiceGym' }} />
+          <Stack.Screen name="onboarding" options={{ headerShown: false }} />
+          <Stack.Screen
+            name="workout"
+            options={{ title: 'Warm-up', presentation: 'fullScreenModal', gestureEnabled: false }}
+          />
+          <Stack.Screen name="results/[sessionId]" options={{ title: 'Results' }} />
+          <Stack.Screen name="progress" options={{ title: 'Progress' }} />
+          <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+        </Stack>
+      </Bootstrap>
+    </SQLiteProvider>
+  );
+}
+
+/** Shown if startup (e.g. a DB migration) throws. */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return (
+    <Screen>
+      <AppText variant="title" accessibilityRole="header">
+        Something went wrong
+      </AppText>
+      <AppText color="textMuted">{error.message}</AppText>
+      <Button label="Try again" onPress={() => void retry()} />
+    </Screen>
+  );
+}
