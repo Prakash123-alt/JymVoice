@@ -1,4 +1,5 @@
 import { Stack, type ErrorBoundaryProps } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, type ReactNode } from 'react';
@@ -11,6 +12,8 @@ import { useTheme } from '@/theme/useTheme';
 
 const DATABASE_NAME = 'voicegym.db';
 
+void SplashScreen.preventAutoHideAsync();
+
 /** Loads persisted settings into Zustand before any screen renders. */
 function Bootstrap({ children }: { children: ReactNode }) {
   const db = useSQLiteContext();
@@ -21,6 +24,10 @@ function Bootstrap({ children }: { children: ReactNode }) {
   useEffect(() => {
     void hydrate(db);
   }, [db, hydrate]);
+
+  useEffect(() => {
+    if (hydrated) SplashScreen.hide();
+  }, [hydrated]);
 
   if (!hydrated) return <View style={{ flex: 1, backgroundColor: t.colors.background }} />;
   return <>{children}</>;
@@ -62,6 +69,7 @@ export default function RootLayout() {
 
 /** Shown if startup (e.g. a DB migration) throws. */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => SplashScreen.hide(), []);
   return (
     <Screen>
       <AppText variant="title" accessibilityRole="header">

@@ -53,13 +53,15 @@ export const radius = {
   pill: 999,
 } as const;
 
+export const fontFamily = 'Inter';
+
 export const typography = {
-  display: { fontSize: 32, lineHeight: 38, fontWeight: '700' },
-  title: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
-  heading: { fontSize: 17, lineHeight: 22, fontWeight: '600' },
-  body: { fontSize: 16, lineHeight: 22, fontWeight: '400' },
-  caption: { fontSize: 13, lineHeight: 18, fontWeight: '400' },
-  metric: { fontSize: 28, lineHeight: 32, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  display: { fontFamily, fontSize: 32, lineHeight: 38, fontWeight: '700' },
+  title: { fontFamily, fontSize: 22, lineHeight: 28, fontWeight: '700' },
+  heading: { fontFamily, fontSize: 17, lineHeight: 22, fontWeight: '600' },
+  body: { fontFamily, fontSize: 16, lineHeight: 22, fontWeight: '400' },
+  caption: { fontFamily, fontSize: 13, lineHeight: 18, fontWeight: '400' },
+  metric: { fontFamily, fontSize: 28, lineHeight: 32, fontWeight: '700', fontVariant: ['tabular-nums'] },
 } as const;
 
 export type TypographyVariant = keyof typeof typography;

@@ -3,6 +3,9 @@
 A 5-minute daily vocal warm-up and speaking-clarity coach. Record a baseline sentence, do a short guided
 warm-up, re-record, and compare before/after.
 
+**📲 Download for Android:** [voicegym.apk](https://github.com/Prakash123-alt/JymVoice/releases/latest/download/voicegym.apk)
+— standalone, works offline, no laptop needed. Rebuilt automatically on every push to `main`.
+
 - **₹0 running cost**: no paid APIs, no server.
 - **Private**: all audio is recorded, processed and stored on the device. Nothing is uploaded.
 - **Offline-first**: the whole workout works without internet.
